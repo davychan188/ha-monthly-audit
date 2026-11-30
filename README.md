@@ -6,7 +6,7 @@
 
 建議用 HTTPS 網站（GitHub Pages）：
 
-[https://davychan188.github.io/ha-monthly-audit/?v=6](https://davychan188.github.io/ha-monthly-audit/?v=6)
+[https://davychan188.github.io/ha-monthly-audit/?v=7](https://davychan188.github.io/ha-monthly-audit/?v=7)
 
 本地測試可喺呢個資料夾執行：
 
@@ -14,7 +14,7 @@
 python3 -m http.server 8080
 ```
 
-然後用 Chrome 或 Safari 打開 `http://本機或伺服器位址:8080/?v=6`。Service Worker 同「加入主畫面」喺 `file://` 唔會生效。
+然後用 Chrome 或 Safari 打開 `http://本機或伺服器位址:8080/?v=7`。Service Worker 同「加入主畫面」喺 `file://` 唔會生效。
 
 ## 加入主畫面
 
@@ -36,7 +36,7 @@ python3 -m http.server 8080
 
 若要用 Apple Pencil 喺欄位手寫，請喺「設定 > Apple Pencil」開啟 **Scribble（隨手寫）**。
 
-畫面標題旁邊會顯示目前版本（例如「v6 改版」）。撳呢個標記可打開改版說明，睇每個版本改咗咩。如果主畫面開住嘅仍係舊版，請用帶 `?v=6` 嘅連結再開一次，或喺 Safari／Chrome 重新載入後再加入主畫面。
+畫面標題旁邊會顯示目前版本（例如「v7 改版」）。撳呢個標記可打開改版說明，睇每個版本改咗咩。如果主畫面開住嘅仍係舊版，請用帶 `?v=7` 嘅連結再開一次，或喺 Safari／Chrome 重新載入後再加入主畫面。
 
 ## 點樣用（列表）
 
@@ -48,8 +48,9 @@ python3 -m http.server 8080
 2. **日期**：空白行唔會預先填日期，要自己揀。撳欄位會開系統日期選擇器（iOS Safari 同 Android Chrome 都可用）。已儲存記錄會保留原來嘅日期。
 3. **屋邨**：撳欄位可用中文或英文搜尋（例如 Ching Ho、tin yiu、hoi tai，有冇寫 Estate／Court 都得）。名單有 75 個屋邨，清單會同時顯示官方中文名同英文名。記錄同匯出嘅「屋邨」欄仍然係中文官方名稱；Excel 另外有「屋邨英文」欄方便核對。
 4. **號碼**：撳欄位會喺下面彈出九宮格數字鍵盤，可用 T／AT／TG 前綴，再撳「清除／下一個／完成」。
-5. **Defect**：撳欄位打開快捷鍵九宮格式 3 欄方格（可多選），亦可以搜尋完整清單或輸入自訂內容。多項用逗號加空格（`, `）連接。
-6. **Recommendation**：最後一欄。撳欄位打開方格清單，可同時勾選多項，選中內容會顯示喺格內。
+5. **樹種**（可選）：撳欄位可喺清單揀，或用中文／學名搜尋（例如 細葉榕、Ficus）。名單冇嘅可以手寫。唔會預先填；唔填都可以儲存同匯出。名單來自 Field Tree Schedule 嘅香港 TMO 清單（187 個學名）。
+6. **Defect**：撳欄位打開快捷鍵九宮格式 3 欄方格（可多選），亦可以搜尋完整清單或輸入自訂內容。多項用逗號加空格（`, `）連接。
+7. **Recommendation**：最後一欄。撳欄位打開方格清單，可同時勾選多項，選中內容會顯示喺格內。
 
 連續輸入時，會記住上次揀嘅屋邨並填入下一行空白格；日期唔會自動帶入，要每行自己揀。
 
@@ -75,7 +76,7 @@ python3 -m http.server 8080
 
 Crown cleaning、Crown reduction、Crown thinning、Crown raising、Staking、Cabling、Cobra、Re-inspection within 6 months、Re-inspection within 3 months、Removal、Resis/tomo。
 
-上方工具列可搜尋任何欄位，再匯出目前結果。撳「匯出 Excel」會下載 `.xlsx`，欄位包括：日期、屋邨、屋邨英文、號碼、Defect、Recommendation、建立時間、更新時間。「更多」提供 JSON 備份／還原（合併或全部取代）。舊備份入面如有已刪除嘅檢查人員欄位會被忽略，唔會再顯示。
+上方工具列可搜尋任何欄位，再匯出目前結果。撳「匯出 Excel」會下載 `.xlsx`，欄位包括：日期、屋邨、屋邨英文、號碼、樹種、Defect、Recommendation、建立時間、更新時間。「更多」提供 JSON 備份／還原（合併或全部取代）。舊備份入面如有已刪除嘅檢查人員欄位會被忽略，唔會再顯示。
 
 ## 離線同資料安全
 
@@ -91,7 +92,7 @@ Crown cleaning、Crown reduction、Crown thinning、Crown raising、Staking、Ca
 
 ## 改版紀錄
 
-標題旁邊嘅「v6 改版」可以打開應用程式入面嘅改版說明。呢個係 version 6 改版。
+標題旁邊嘅「v7 改版」可以打開應用程式入面嘅改版說明。呢個係 version 7 改版。
 
 - **v1**：初版離線記錄（屋邨、日期、樹號碼、defect），可匯出 Excel，Android / iPad 可加入主畫面離線用。
 - **v2**：改成列表，一頁 10 棵；欄位：日期、屋邨、號碼、Defect、Recommendation；號碼用九宮格；Defect 快捷鍵（dead branch, broken branch, hanger, leaning, BRRD, sparse foliage, dead tree, imbalanced crown, overgrown, Root plate movement, dead fronds）；Recommendation 選項。
@@ -99,3 +100,4 @@ Crown cleaning、Crown reduction、Crown thinning、Crown raising、Staking、Ca
 - **v4**：標題顯示版本號；刪走 lynn、davy、Felix 負責人標記同篩選。
 - **v5**：選完號碼後唔會自動彈去 Defect；「完成」只收起九宮格，「下一個」去下一行號碼。
 - **v6**：加入呢份版本改版說明。
+- **v7**：加入可選樹種欄；可喺清單揀或搜尋中文／學名，名單冇嘅都可以手寫。

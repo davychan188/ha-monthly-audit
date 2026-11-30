@@ -1,10 +1,11 @@
-const CACHE = "ha-monthly-audit-v6";
+const CACHE = "ha-monthly-audit-v7";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./estates.js",
+  "./species.js",
   "./defects.js",
   "./manifest.json",
   "./icon-192.png",

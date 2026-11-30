@@ -178,7 +178,7 @@ body.numpad-open main { padding-bottom: 320px; }
 table.sheet {
   border-collapse: collapse;
   width: 100%;
-  min-width: 720px;
+  min-width: 840px;
   table-layout: fixed;
   font-size: 14px;
 }
@@ -203,6 +203,7 @@ table.sheet col.c-num { width: 36px; }
 table.sheet col.c-date { width: 138px; }
 table.sheet col.c-estate { width: 132px; }
 table.sheet col.c-tree { width: 88px; }
+table.sheet col.c-species { width: 128px; }
 table.sheet col.c-def { width: 160px; }
 table.sheet col.c-rec { width: 168px; }
 table.sheet col.c-act { width: 48px; }

@@ -13,13 +13,13 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=6">
+  <link rel="stylesheet" href="./styles.css?v=7">
   <title>HA Monthly Audit</title>
 </head>
 <body>
   <header class="app">
     <div>
-      <h1>HA Monthly Audit <button type="button" class="ver" id="appVerMark" aria-label="打開版本改版說明">v6 改版</button></h1>
+      <h1>HA Monthly Audit <button type="button" class="ver" id="appVerMark" aria-label="打開版本改版說明">v7 改版</button></h1>
       <p class="sub">離線記錄 · 每頁 10 棵 · 號碼用九宮格 · Defect／Recommendation 可多選</p>
     </div>
     <div class="meta">
@@ -37,7 +37,7 @@
     <button type="button" id="btnExport">匯出 Excel</button>
     <div class="search">
       <label class="sr-only" for="q">搜尋</label>
-      <input id="q" type="search" placeholder="搜尋日期／屋邨／號碼／Defect／Recommendation" autocomplete="off">
+      <input id="q" type="search" placeholder="搜尋日期／屋邨／號碼／樹種／Defect／Recommendation" autocomplete="off">
     </div>
   </div>
 
@@ -49,6 +49,7 @@
           <col class="c-date">
           <col class="c-estate">
           <col class="c-tree">
+          <col class="c-species">
           <col class="c-def">
           <col class="c-rec">
           <col class="c-act">
@@ -59,6 +60,7 @@
             <th>日期</th>
             <th>屋邨</th>
             <th>號碼</th>
+            <th>樹種</th>
             <th>Defect</th>
             <th>Recommendation</th>
             <th class="act"></th>
@@ -96,6 +98,25 @@
       <input id="estateSearch" type="search" placeholder="搜尋中文或英文屋邨名稱" enterkeyhint="search">
       <p class="hint" id="estatePickCount"></p>
       <ul class="picker-list" id="estateList"></ul>
+    </div>
+  </dialog>
+
+
+  <dialog class="modal fullish" id="speciesDlg" aria-labelledby="speciesDlgTitle">
+    <div class="dlg-head">
+      <h3 id="speciesDlgTitle">揀選樹種（可選）</h3>
+      <button type="button" class="secondary" id="speciesDlgClose">關閉</button>
+    </div>
+    <div class="dlg-body">
+      <p class="hint">樹種係可選，唔填都得。可以搜尋中文或學名，或手寫清單冇嘅名稱。</p>
+      <label class="sr-only" for="speciesSearch">搜尋樹種</label>
+      <input id="speciesSearch" type="search" placeholder="例如：細葉榕 或 Ficus" enterkeyhint="search" lang="zh-HK" autocomplete="off" autocorrect="off" spellcheck="false">
+      <p class="hint" id="speciesPickCount"></p>
+      <ul class="picker-list" id="speciesList"></ul>
+      <div class="dlg-actions sticky-actions">
+        <button type="button" class="secondary" id="speciesClear">清空</button>
+        <button type="button" id="speciesDone">完成</button>
+      </div>
     </div>
   </dialog>
 
@@ -176,7 +197,7 @@
       <button type="button" class="secondary" id="changelogClose">關閉</button>
     </div>
     <div class="dlg-body">
-      <p class="changelog-current" id="changelogCurrent">呢個係 version 6 改版</p>
+      <p class="changelog-current" id="changelogCurrent">呢個係 version 7 改版</p>
       <ol class="changelog-list" id="changelogList"></ol>
     </div>
   </dialog>
@@ -196,9 +217,10 @@
   <input id="restoreFile" type="file" accept="application/json,.json" hidden>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./vendor/xlsx.full.min.js?v=6"></script>
-  <script src="./estates.js?v=6"></script>
-  <script src="./defects.js?v=6"></script>
-  <script src="./app.js?v=6"></script>
+  <script src="./vendor/xlsx.full.min.js?v=7"></script>
+  <script src="./estates.js?v=7"></script>
+  <script src="./species.js?v=7"></script>
+  <script src="./defects.js?v=7"></script>
+  <script src="./app.js?v=7"></script>
 </body>
 </html>

@@ -7,9 +7,10 @@
   var DB_VERSION = 1;
   var STORE = "records";
   var PREFS_KEY = "ha-monthly-audit-prefs";
-  var APP_VER = "6";
+  var APP_VER = "7";
 
   var CHANGELOG = [
+    { ver: "7", text: "加入可選樹種欄；可喺清單揀或搜尋中文／學名，名單冇嘅都可以手寫。" },
     { ver: "6", text: "加入呢份版本改版說明。" },
     { ver: "5", text: "選完號碼後唔會自動彈去 Defect；「完成」只收起九宮格，「下一個」去下一行號碼。" },
     { ver: "4", text: "標題顯示版本號；刪走 lynn、davy、Felix 負責人標記同篩選。" },
@@ -163,6 +164,62 @@
     return tokensMatch(searchTokens((e.name || "") + " " + (e.english || "")), nq);
   }
 
+  function zhLine(sp) {
+    return ((sp && sp.zh) || []).join("／");
+  }
+
+  function normSpeciesSearch(s) {
+    return String(s || "")
+      .replace(/[×]/g, "x")
+      .toLowerCase()
+      .replace(/['’]/g, "")
+      .replace(/[^a-z0-9\u4e00-\u9fff]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function speciesNameList(sp) {
+    return [sp.sci].concat(sp.zh || []).concat(sp.aliases || []);
+  }
+
+  function findSpecies(text) {
+    var n = normSpeciesSearch(text);
+    if (!n || typeof SPECIES === "undefined") return null;
+    var i, sp, names, j;
+    for (i = 0; i < SPECIES.length; i++) {
+      sp = SPECIES[i];
+      names = speciesNameList(sp);
+      for (j = 0; j < names.length; j++) {
+        if (normSpeciesSearch(names[j]) === n) return sp;
+      }
+    }
+    return null;
+  }
+
+  function matchSpecies(q) {
+    if (typeof SPECIES === "undefined") return [];
+    var n = normSpeciesSearch(q);
+    if (!n) return SPECIES.slice();
+    return SPECIES.filter(function (sp) {
+      return speciesNameList(sp).some(function (x) {
+        return normSpeciesSearch(x).indexOf(n) !== -1;
+      });
+    });
+  }
+
+  function resolveSpeciesStored(text) {
+    var raw = norm(text);
+    if (!raw) return "";
+    var sp = findSpecies(raw);
+    if (sp && sp.zh && sp.zh[0]) return sp.zh[0];
+    return raw;
+  }
+
+  function speciesSciOf(name) {
+    var sp = findSpecies(name);
+    return sp ? sp.sci : "";
+  }
+
   function downloadBlob(blob, filename) {
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
@@ -247,6 +304,7 @@
     page: 0,
     query: "",
     estateTargetId: null,
+    speciesTargetId: null,
     defectTargetId: null,
     recTargetId: null,
     numTargetId: null,
@@ -302,6 +360,7 @@
       date: "",
       estate: state.lastEstate || "",
       treeNo: "",
+      species: "",
       defect: "",
       recommendation: "",
       createdAt: "",
@@ -321,6 +380,7 @@
       date: row.date || "",
       estate: norm(row.estate),
       treeNo: norm(row.treeNo),
+      species: resolveSpeciesStored(row.species),
       defect: norm(row.defect),
       recommendation: norm(row.recommendation),
       seq: row.seq || 0,
@@ -336,6 +396,7 @@
       date: rec.date || "",
       estate: rec.estate || "",
       treeNo: rec.treeNo || "",
+      species: rec.species || "",
       defect: rec.defect || "",
       recommendation: rec.recommendation || "",
       createdAt: rec.createdAt || "",
@@ -384,10 +445,12 @@
     for (var i = 0; i < state.rows.length; i++) {
       var r = state.rows[i];
       if (!q) { idxs.push(i); continue; }
-      if (!isFilled(r) && !norm(r.estate) && !norm(r.date)) continue;
+      if (!isFilled(r) && !norm(r.estate) && !norm(r.date) && !norm(r.species)) continue;
       var meta = { name: r.estate, english: englishOf(r.estate) };
-      var blob = [r.date, r.treeNo, r.defect, r.recommendation].join(" ").toLowerCase();
-      if (blob.indexOf(q) !== -1 || estateMatchesQuery(meta, state.query)) idxs.push(i);
+      var blob = [r.date, r.treeNo, r.species, speciesSciOf(r.species), r.defect, r.recommendation].join(" ").toLowerCase();
+      var nq = normSpeciesSearch(state.query);
+      var hay = normSpeciesSearch(blob);
+      if (blob.indexOf(q) !== -1 || (nq && hay.indexOf(nq) !== -1) || estateMatchesQuery(meta, state.query)) idxs.push(i);
     }
     return idxs;
   }
@@ -548,6 +611,33 @@
     });
     tdTree.appendChild(tree);
     tr.appendChild(tdTree);
+
+    var tdSp = document.createElement("td");
+    tdSp.className = "species-cell";
+    var spBtn = document.createElement("button");
+    spBtn.type = "button";
+    spBtn.className = "cell";
+    spBtn.setAttribute("aria-label", "樹種");
+    var spNames = document.createElement("span");
+    spNames.className = "names";
+    var spVal = document.createElement("span");
+    spVal.className = "val" + (row.species ? "" : " placeholder");
+    spVal.textContent = row.species || "可選樹種";
+    spNames.appendChild(spVal);
+    if (row.species && speciesSciOf(row.species)) {
+      var spSci = document.createElement("span");
+      spSci.className = "en";
+      spSci.textContent = speciesSciOf(row.species);
+      spNames.appendChild(spSci);
+    }
+    spBtn.appendChild(spNames);
+    spBtn.addEventListener("click", function () {
+      hideKeypad();
+      setActive(tr);
+      openSpeciesPicker(row.id);
+    });
+    tdSp.appendChild(spBtn);
+    tr.appendChild(tdSp);
 
     var tdDef = document.createElement("td");
     tdDef.className = "def-cell";
@@ -713,6 +803,77 @@
       list.appendChild(li2);
     }
     $("estatePickCount").textContent = n + " / " + ESTATES.length + " 個屋邨";
+  }
+
+  /* ---- Species picker ---- */
+  function openSpeciesPicker(rowId) {
+    state.speciesTargetId = rowId;
+    var row = rowById(rowId);
+    $("speciesSearch").value = row && row.species ? row.species : "";
+    renderSpeciesList();
+    openDlg($("speciesDlg"));
+    setTimeout(function () {
+      try { $("speciesSearch").focus(); } catch (e) {}
+    }, 50);
+  }
+
+  function applySpeciesToRow(value) {
+    var row = rowById(state.speciesTargetId);
+    if (!row) return;
+    row.species = resolveSpeciesStored(value);
+    persistRowNow(row);
+    render();
+  }
+
+  function renderSpeciesList() {
+    var typed = $("speciesSearch").value;
+    var list = $("speciesList");
+    list.textContent = "";
+    var matches = matchSpecies(typed);
+    var n = 0;
+    var current = rowById(state.speciesTargetId);
+    var currentStored = current ? current.species : "";
+    matches.forEach(function (sp) {
+      n += 1;
+      var li = document.createElement("li");
+      var b = document.createElement("button");
+      b.type = "button";
+      var primary = (sp.zh && sp.zh[0]) || sp.sci;
+      if (currentStored && (currentStored === primary || findSpecies(currentStored) === sp)) b.className = "on";
+      var names = document.createElement("span");
+      names.className = "names";
+      var zh = document.createElement("span");
+      zh.className = "zh";
+      zh.textContent = zhLine(sp);
+      names.appendChild(zh);
+      var sci = document.createElement("span");
+      sci.className = "en";
+      sci.textContent = sp.sci;
+      names.appendChild(sci);
+      b.appendChild(names);
+      b.addEventListener("click", function () {
+        applySpeciesToRow(primary);
+        closeDlg($("speciesDlg"));
+      });
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+    var q = norm(typed);
+    var exact = q ? findSpecies(q) : null;
+    if (q && !exact) {
+      var li2 = document.createElement("li");
+      var b2 = document.createElement("button");
+      b2.type = "button";
+      b2.textContent = "使用「" + q + "」（名單以外）";
+      b2.addEventListener("click", function () {
+        applySpeciesToRow(q);
+        closeDlg($("speciesDlg"));
+      });
+      li2.appendChild(b2);
+      list.appendChild(li2);
+    }
+    var total = typeof SPECIES !== "undefined" ? SPECIES.length : 0;
+    $("speciesPickCount").textContent = (q ? n + " 個配對 · " : "") + total + " 個樹種";
   }
 
   /* ---- Defect picker ---- */
@@ -982,6 +1143,7 @@
       row.date = "";
       row.estate = state.lastEstate || "";
       row.treeNo = "";
+      row.species = "";
       row.defect = "";
       row.recommendation = "";
       render();
@@ -998,6 +1160,7 @@
     row.date = "";
     row.estate = state.lastEstate || "";
     row.treeNo = "";
+    row.species = "";
     row.defect = "";
     row.recommendation = "";
     row.createdAt = "";
@@ -1015,6 +1178,7 @@
         "屋邨": r.estate,
         "屋邨英文": englishOf(r.estate),
         "號碼": r.treeNo,
+        "樹種": r.species || "",
         "Defect": r.defect,
         "Recommendation": r.recommendation || "",
         "建立時間": formatDateTimeHK(r.createdAt),
@@ -1022,11 +1186,11 @@
       };
     });
     if (!rows.length) {
-      rows = [{ "日期": "", "屋邨": "", "屋邨英文": "", "號碼": "", "Defect": "", "Recommendation": "", "建立時間": "", "更新時間": "" }];
+      rows = [{ "日期": "", "屋邨": "", "屋邨英文": "", "號碼": "", "樹種": "", "Defect": "", "Recommendation": "", "建立時間": "", "更新時間": "" }];
     }
     var ws = XLSX.utils.json_to_sheet(rows);
     ws["!cols"] = [
-      { wch: 12 }, { wch: 16 }, { wch: 22 }, { wch: 12 }, { wch: 40 }, { wch: 36 },
+      { wch: 12 }, { wch: 16 }, { wch: 22 }, { wch: 12 }, { wch: 16 }, { wch: 40 }, { wch: 36 },
       { wch: 20 }, { wch: 20 }
     ];
     var wb = XLSX.utils.book_new();
@@ -1156,6 +1320,26 @@
 
     $("estateDlgClose").addEventListener("click", function () { closeDlg($("estateDlg")); });
     $("estateSearch").addEventListener("input", renderEstateList);
+
+    $("speciesDlgClose").addEventListener("click", function () { closeDlg($("speciesDlg")); });
+    $("speciesDone").addEventListener("click", function () {
+      applySpeciesToRow($("speciesSearch").value);
+      closeDlg($("speciesDlg"));
+    });
+    $("speciesClear").addEventListener("click", function () {
+      $("speciesSearch").value = "";
+      applySpeciesToRow("");
+      renderSpeciesList();
+      try { $("speciesSearch").focus(); } catch (e) {}
+    });
+    $("speciesSearch").addEventListener("input", renderSpeciesList);
+    $("speciesSearch").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        applySpeciesToRow($("speciesSearch").value);
+        closeDlg($("speciesDlg"));
+      }
+    });
 
     $("defectDlgClose").addEventListener("click", function () { closeDlg($("defectDlg")); var r = rowById(state.defectTargetId); if (r) persistRowNow(r); render(); });
     $("defectDone").addEventListener("click", function () { closeDlg($("defectDlg")); var r = rowById(state.defectTargetId); if (r) persistRowNow(r); render(); });
