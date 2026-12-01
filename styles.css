@@ -203,7 +203,7 @@ table.sheet col.c-num { width: 36px; }
 table.sheet col.c-date { width: 138px; }
 table.sheet col.c-estate { width: 132px; }
 table.sheet col.c-tree { width: 88px; }
-table.sheet col.c-species { width: 128px; }
+table.sheet col.c-species { width: 156px; }
 table.sheet col.c-def { width: 160px; }
 table.sheet col.c-rec { width: 168px; }
 table.sheet col.c-act { width: 48px; }
@@ -649,4 +649,91 @@ dialog.modal.changelog-modal {
     width: min(480px, 88vw);
     max-height: min(80dvh, 720px);
   }
+}
+
+.import-summary {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+/* In-cell 樹種 input for typing / Apple Pencil Scribble */
+table.sheet td.species-cell { padding: 0; vertical-align: stretch; }
+.species-edit {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+}
+.species-edit input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  font-size: 16px;
+  min-height: 52px;
+  font-weight: 600;
+  touch-action: auto;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.species-list-btn {
+  flex-shrink: 0;
+  min-width: 40px;
+  min-height: 44px;
+  padding: 0 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+  background: transparent;
+  color: var(--green-dark);
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+}
+#speciesSuggestPop {
+  position: fixed;
+  z-index: 45;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.18);
+  padding: 4px 0;
+  -webkit-overflow-scrolling: touch;
+}
+#speciesSuggestPop[hidden] { display: none !important; }
+#speciesSuggestPop button {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  background: #fff;
+  color: var(--ink);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
+  font-weight: 600;
+  min-height: 48px;
+  padding: 8px 12px;
+  font-size: 16px;
+}
+#speciesSuggestPop button:last-child { border-bottom: 0; }
+#speciesSuggestPop button.on { background: var(--green-soft); }
+#speciesSuggestPop .zh { font-weight: 700; }
+#speciesSuggestPop .sci {
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 500;
+  color: var(--muted);
+}
+#speciesSuggestPop .species-empty {
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
 }

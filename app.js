@@ -7,9 +7,10 @@
   var DB_VERSION = 1;
   var STORE = "records";
   var PREFS_KEY = "ha-monthly-audit-prefs";
-  var APP_VER = "7";
+  var APP_VER = "8";
 
   var CHANGELOG = [
+    { ver: "8", text: "可以匯入 Excel：預設會加入新記錄，同一日期＋屋邨＋號碼會更新；取代全部要再確認。樹種欄可直接輸入，iPad 亦可用 Apple Pencil 手寫。" },
     { ver: "7", text: "加入可選樹種欄；可喺清單揀或搜尋中文／學名，名單冇嘅都可以手寫。" },
     { ver: "6", text: "加入呢份版本改版說明。" },
     { ver: "5", text: "選完號碼後唔會自動彈去 Defect；「完成」只收起九宮格，「下一個」去下一行號碼。" },
@@ -515,6 +516,7 @@
   }
 
   function render() {
+    hideSpeciesSuggest();
     if (state.page > pageCount() - 1) state.page = pageCount() - 1;
     if (state.page < 0) state.page = 0;
     $("pageLabel").textContent = "第 " + (state.page + 1) + " / " + pageCount() + " 頁";
@@ -614,29 +616,64 @@
 
     var tdSp = document.createElement("td");
     tdSp.className = "species-cell";
-    var spBtn = document.createElement("button");
-    spBtn.type = "button";
-    spBtn.className = "cell";
-    spBtn.setAttribute("aria-label", "樹種");
-    var spNames = document.createElement("span");
-    spNames.className = "names";
-    var spVal = document.createElement("span");
-    spVal.className = "val" + (row.species ? "" : " placeholder");
-    spVal.textContent = row.species || "可選樹種";
-    spNames.appendChild(spVal);
-    if (row.species && speciesSciOf(row.species)) {
-      var spSci = document.createElement("span");
-      spSci.className = "en";
-      spSci.textContent = speciesSciOf(row.species);
-      spNames.appendChild(spSci);
-    }
-    spBtn.appendChild(spNames);
-    spBtn.addEventListener("click", function () {
+    var spWrap = document.createElement("div");
+    spWrap.className = "species-edit";
+    var spInput = document.createElement("input");
+    spInput.type = "text";
+    spInput.inputMode = "text";
+    spInput.autocomplete = "off";
+    spInput.autocorrect = "off";
+    spInput.spellcheck = false;
+    spInput.lang = "zh-HK";
+    spInput.setAttribute("aria-label", "樹種");
+    spInput.setAttribute("enterkeyhint", "done");
+    spInput.placeholder = "可選手寫或輸入";
+    spInput.value = row.species || "";
+    spInput.addEventListener("focus", function () {
+      hideKeypad();
+      setActive(tr);
+      showSpeciesSuggest(spInput, row);
+    });
+    spInput.addEventListener("input", function () {
+      row.species = spInput.value;
+      scheduleSave(row);
+      showSpeciesSuggest(spInput, row);
+    });
+    spInput.addEventListener("blur", function () {
+      setTimeout(function () {
+        if (speciesSuggestHasFocus()) return;
+        commitSpeciesInput(row, spInput);
+        hideSpeciesSuggest();
+      }, 180);
+    });
+    spInput.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        commitSpeciesInput(row, spInput);
+        hideSpeciesSuggest();
+        spInput.blur();
+      } else if (ev.key === "Escape") {
+        hideSpeciesSuggest();
+      }
+    });
+    var spListBtn = document.createElement("button");
+    spListBtn.type = "button";
+    spListBtn.className = "species-list-btn";
+    spListBtn.setAttribute("aria-label", "從清單揀樹種");
+    spListBtn.textContent = "清單";
+    function openListPicker(ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      hideSpeciesSuggest();
       hideKeypad();
       setActive(tr);
       openSpeciesPicker(row.id);
-    });
-    tdSp.appendChild(spBtn);
+    }
+    spListBtn.addEventListener("pointerdown", openListPicker);
+    spListBtn.addEventListener("click", openListPicker);
+    spWrap.appendChild(spInput);
+    spWrap.appendChild(spListBtn);
+    tdSp.appendChild(spWrap);
     tr.appendChild(tdSp);
 
     var tdDef = document.createElement("td");
@@ -720,6 +757,7 @@
 
   function goPage(delta) {
     hideKeypad();
+    hideSpeciesSuggest();
     flushSaves();
     var pages = pageCount();
     if (delta > 0 && state.page >= pages - 1) {
@@ -803,6 +841,132 @@
       list.appendChild(li2);
     }
     $("estatePickCount").textContent = n + " / " + ESTATES.length + " 個屋邨";
+  }
+
+  /* ---- Species in-cell input + suggestions (Scribble-friendly) ---- */
+  var speciesSuggestHideTimer = 0;
+
+  function speciesSuggestPop() {
+    var el = $("speciesSuggestPop");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "speciesSuggestPop";
+    el.hidden = true;
+    el.setAttribute("role", "listbox");
+    el.setAttribute("aria-label", "樹種建議");
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function speciesSuggestHasFocus() {
+    var ae = document.activeElement;
+    if (!ae) return false;
+    if (ae.closest && ae.closest("#speciesSuggestPop")) return true;
+    if (ae.getAttribute && ae.getAttribute("aria-label") === "樹種") return true;
+    return false;
+  }
+
+  function positionSpeciesSuggest(input) {
+    var pop = speciesSuggestPop();
+    var r = input.getBoundingClientRect();
+    var vw = window.innerWidth || 360;
+    var vh = window.innerHeight || 640;
+    var width = Math.min(Math.max(r.width + 44, 220), vw - 16);
+    var left = Math.min(Math.max(8, r.left), vw - width - 8);
+    var spaceBelow = vh - r.bottom - 8;
+    var spaceAbove = r.top - 8;
+    var maxH = Math.min(280, Math.max(spaceBelow, spaceAbove, 120));
+    pop.style.width = width + "px";
+    pop.style.maxHeight = maxH + "px";
+    pop.style.left = left + "px";
+    if (spaceBelow >= 140 || spaceBelow >= spaceAbove) {
+      pop.style.top = (r.bottom + 4) + "px";
+      pop.style.bottom = "auto";
+    } else {
+      pop.style.top = "auto";
+      pop.style.bottom = (vh - r.top + 4) + "px";
+    }
+  }
+
+  function showSpeciesSuggest(input, row) {
+    var pop = speciesSuggestPop();
+    if (speciesSuggestHideTimer) { clearTimeout(speciesSuggestHideTimer); speciesSuggestHideTimer = 0; }
+    var typed = input.value;
+    var matches = matchSpecies(typed);
+    pop.textContent = "";
+    var q = norm(typed);
+    if (!q) {
+      var hint = document.createElement("div");
+      hint.className = "species-empty";
+      hint.textContent = "可用 Apple Pencil 手寫，或輸入中文／學名。撳「清單」可瀏覽全部樹種。";
+      pop.appendChild(hint);
+    } else {
+      matches.slice(0, 30).forEach(function (sp) {
+        var b = document.createElement("button");
+        b.type = "button";
+        var primary = (sp.zh && sp.zh[0]) || sp.sci;
+        if (row && row.species && (row.species === primary || findSpecies(row.species) === sp)) b.className = "on";
+        var zh = document.createElement("span");
+        zh.className = "zh";
+        zh.textContent = zhLine(sp);
+        var sci = document.createElement("span");
+        sci.className = "sci";
+        sci.textContent = sp.sci;
+        b.appendChild(zh);
+        b.appendChild(sci);
+        b.addEventListener("pointerdown", function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        });
+        b.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          input.value = primary;
+          commitSpeciesInput(row, input);
+          hideSpeciesSuggest();
+        });
+        pop.appendChild(b);
+      });
+      var exact = findSpecies(q);
+      if (!exact) {
+        var custom = document.createElement("button");
+        custom.type = "button";
+        custom.textContent = "使用「" + q + "」（名單以外）";
+        custom.addEventListener("pointerdown", function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        });
+        custom.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          input.value = q;
+          commitSpeciesInput(row, input);
+          hideSpeciesSuggest();
+        });
+        pop.appendChild(custom);
+      }
+      if (!matches.length && exact) {
+        /* exact match already in list */
+      } else if (!matches.length && !exact) {
+        /* custom button already added */
+      }
+    }
+    pop.hidden = false;
+    positionSpeciesSuggest(input);
+  }
+
+  function hideSpeciesSuggest() {
+    var pop = $("speciesSuggestPop");
+    if (pop) {
+      pop.hidden = true;
+      pop.textContent = "";
+    }
+  }
+
+  function commitSpeciesInput(row, input) {
+    if (!row || !input) return;
+    var resolved = resolveSpeciesStored(input.value);
+    row.species = resolved;
+    input.value = resolved;
+    persistRowNow(row);
   }
 
   /* ---- Species picker ---- */
@@ -1200,6 +1364,330 @@
     toast("已匯出 " + records.length + " 項");
   }
 
+  var pendingImport = null;
+
+  function normHeader(h) {
+    return String(h == null ? "" : h)
+      .replace(/^\uFEFF/, "")
+      .replace(/[（(][^)）]*[)）]/g, " ")
+      .replace(/[_.／/]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  }
+
+  var IMPORT_HEADERS = {
+    date: ["日期", "date", "dates", "inspection date", "稽核日期"],
+    estate: ["屋邨", "estate", "estate name", "housing estate", "estate names"],
+    estateEn: ["屋邨英文", "english estate", "estate english", "estate en", "english name"],
+    treeNo: ["號碼", "樹號碼", "tree no", "tree no.", "tree number", "treeno", "tree id", "tree_id", "tree no"],
+    species: ["樹種", "species", "species name", "scientific name", "中文名", "品種", "種名"],
+    defect: ["defect", "defects", "缺陷"],
+    recommendation: ["recommendation", "recommendations", "rec", "建議"]
+  };
+
+  function headerIndexMap(headers) {
+    var normed = headers.map(normHeader);
+    function find(names) {
+      var want = names.map(normHeader);
+      var i;
+      for (i = 0; i < normed.length; i++) if (want.indexOf(normed[i]) !== -1) return i;
+      return -1;
+    }
+    return {
+      date: find(IMPORT_HEADERS.date),
+      estate: find(IMPORT_HEADERS.estate),
+      estateEn: find(IMPORT_HEADERS.estateEn),
+      treeNo: find(IMPORT_HEADERS.treeNo),
+      species: find(IMPORT_HEADERS.species),
+      defect: find(IMPORT_HEADERS.defect),
+      recommendation: find(IMPORT_HEADERS.recommendation)
+    };
+  }
+
+  function headerRowLooksValid(idx) {
+    return idx.date >= 0 || idx.estate >= 0 || idx.treeNo >= 0 || idx.species >= 0 || idx.defect >= 0;
+  }
+
+  function excelSerialToISO(n) {
+    var days = Math.floor(Number(n));
+    var utc = Date.UTC(1899, 11, 30) + days * 86400000;
+    var d = new Date(utc);
+    return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+  }
+
+  function isoYMD(y, m, d) {
+    if (!y || m < 1 || m > 12 || d < 1 || d > 31) return "";
+    return String(y) + "-" + pad2(m) + "-" + pad2(d);
+  }
+
+  function parseImportDate(val) {
+    if (val == null || val === "") return "";
+    if (Object.prototype.toString.call(val) === "[object Date]" && !isNaN(val.getTime())) {
+      if (val.getUTCHours() === 0 && val.getUTCMinutes() === 0 && val.getUTCSeconds() === 0 && val.getUTCMilliseconds() === 0) {
+        return isoYMD(val.getUTCFullYear(), val.getUTCMonth() + 1, val.getUTCDate());
+      }
+      try {
+        var parts = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Hong_Kong",
+          year: "numeric", month: "2-digit", day: "2-digit"
+        }).formatToParts(val);
+        var map = {};
+        parts.forEach(function (p) { map[p.type] = p.value; });
+        return map.year + "-" + map.month + "-" + map.day;
+      } catch (err) {
+        return isoYMD(val.getFullYear(), val.getMonth() + 1, val.getDate());
+      }
+    }
+    if (typeof val === "number" && isFinite(val)) {
+      if (val >= 10000000 && val <= 20991231) {
+        var s8 = String(Math.floor(val));
+        if (s8.length === 8) return isoYMD(+s8.slice(0, 4), +s8.slice(4, 6), +s8.slice(6, 8));
+      }
+      if (val >= 60 && val < 100000) return excelSerialToISO(val);
+      return "";
+    }
+    var s = String(val).trim();
+    if (!s || s === "-" || s.toLowerCase() === "n/a") return "";
+    var m = s.match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+    if (m) return isoYMD(+m[1], +m[2], +m[3]);
+    m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+    if (m) {
+      var a = +m[1], b = +m[2], y = +m[3];
+      if (a > 12 && b <= 12) return isoYMD(y, b, a);
+      if (b > 12 && a <= 12) return isoYMD(y, a, b);
+      return isoYMD(y, b, a);
+    }
+    return "";
+  }
+
+  function cellText(val) {
+    if (val == null || val === "") return "";
+    if (Object.prototype.toString.call(val) === "[object Date]") return parseImportDate(val);
+    return String(val).trim();
+  }
+
+  function resolveImportedEstate(text) {
+    var q = norm(text);
+    if (!q) return { name: "", matched: true };
+    var i, e;
+    for (i = 0; i < ESTATES.length; i++) {
+      if (ESTATES[i].name === q) return { name: ESTATES[i].name, matched: true };
+    }
+    var nq = q.toLowerCase();
+    var exactEn = [];
+    for (i = 0; i < ESTATES.length; i++) {
+      e = ESTATES[i];
+      if ((e.english || "").toLowerCase() === nq) exactEn.push(e);
+    }
+    if (exactEn.length === 1) return { name: exactEn[0].name, matched: true };
+    var hits = [];
+    for (i = 0; i < ESTATES.length; i++) {
+      if (estateMatchesQuery(ESTATES[i], q)) hits.push(ESTATES[i]);
+    }
+    if (hits.length === 1) return { name: hits[0].name, matched: true };
+    return { name: q, matched: false };
+  }
+
+  function recordKey(rec) {
+    return (rec.date || "") + "|" + (rec.estate || "") + "|" + normTree(rec.treeNo);
+  }
+
+  function normalizeImportedList(text) {
+    return joinList(parseList(text));
+  }
+
+  function parseExcelTable(table) {
+    var result = {
+      rows: [],
+      skippedEmpty: 0,
+      skippedUnfilled: 0,
+      unmatchedEstates: {},
+      unparsedDates: 0,
+      hasHeaders: false
+    };
+    if (!table || !table.length) return result;
+    var headerAt = -1;
+    var idx = null;
+    var r, i;
+    for (i = 0; i < Math.min(table.length, 15); i++) {
+      var trial = headerIndexMap(table[i] || []);
+      if (headerRowLooksValid(trial)) { headerAt = i; idx = trial; break; }
+    }
+    if (headerAt < 0) return result;
+    result.hasHeaders = true;
+    for (i = headerAt + 1; i < table.length; i++) {
+      r = table[i] || [];
+      var rawDate = idx.date >= 0 ? r[idx.date] : "";
+      var dateStr = parseImportDate(rawDate);
+      if (rawDate != null && String(rawDate).trim() !== "" && !dateStr && cellText(rawDate) !== "") {
+        result.unparsedDates += 1;
+      }
+      var estateRaw = idx.estate >= 0 ? cellText(r[idx.estate]) : "";
+      var estateEn = idx.estateEn >= 0 ? cellText(r[idx.estateEn]) : "";
+      var resolved = resolveImportedEstate(estateRaw || estateEn);
+      var treeNo = idx.treeNo >= 0 ? cellText(r[idx.treeNo]) : "";
+      var species = idx.species >= 0 ? resolveSpeciesStored(cellText(r[idx.species])) : "";
+      var defect = idx.defect >= 0 ? normalizeImportedList(cellText(r[idx.defect])) : "";
+      var recommendation = idx.recommendation >= 0 ? normalizeImportedList(cellText(r[idx.recommendation])) : "";
+      var allBlank = !dateStr && !resolved.name && !treeNo && !species && !defect && !recommendation;
+      if (allBlank) { result.skippedEmpty += 1; continue; }
+      if (!treeNo && !defect && !recommendation) { result.skippedUnfilled += 1; continue; }
+      if (resolved.name && !resolved.matched) {
+        result.unmatchedEstates[resolved.name] = (result.unmatchedEstates[resolved.name] || 0) + 1;
+      }
+      result.rows.push({
+        date: dateStr,
+        estate: resolved.name,
+        treeNo: treeNo,
+        species: species,
+        defect: defect,
+        recommendation: recommendation
+      });
+    }
+    return result;
+  }
+
+  function readWorkbookTable(buffer) {
+    if (typeof XLSX === "undefined") throw new Error("Excel 元件未能載入");
+    var wb = XLSX.read(buffer, { type: "array", cellDates: true });
+    if (!wb.SheetNames || !wb.SheetNames.length) throw new Error("檔案裏面未見到工作表");
+    var name = wb.SheetNames.indexOf("記錄") >= 0 ? "記錄" : wb.SheetNames[0];
+    var ws = wb.Sheets[name];
+    if (!ws) throw new Error("檔案裏面未見到工作表");
+    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
+  }
+
+  function existingFilledKeyMap() {
+    var map = {};
+    state.rows.forEach(function (r) {
+      if (!isFilled(r)) return;
+      map[recordKey(r)] = r;
+    });
+    return map;
+  }
+
+  function classifyImportRows(rows) {
+    var map = existingFilledKeyMap();
+    var seen = {};
+    var toAdd = 0, toUpdate = 0;
+    rows.forEach(function (src) {
+      var key = recordKey(src);
+      if (map[key] || seen[key]) toUpdate += 1;
+      else toAdd += 1;
+      seen[key] = true;
+    });
+    return { toAdd: toAdd, toUpdate: toUpdate };
+  }
+
+  function formatImportSummary(parsed, cls) {
+    var lines = [];
+    var skipParts = [];
+    if (parsed.skippedEmpty) skipParts.push(parsed.skippedEmpty + " 行完全空白");
+    if (parsed.skippedUnfilled) skipParts.push(parsed.skippedUnfilled + " 行冇號碼、Defect 同 Recommendation");
+    var skipText = skipParts.length ? "（略過 " + (parsed.skippedEmpty + parsed.skippedUnfilled) + " 行：" + skipParts.join("，") + "）" : "";
+    lines.push("讀到 " + parsed.rows.length + " 行有效記錄" + skipText + "。");
+    lines.push("");
+    lines.push("「匯入（加入／更新）」會新增 " + cls.toAdd + " 項，更新 " + cls.toUpdate + " 項（同一日期＋屋邨＋號碼）。現有其他記錄會保留。");
+    lines.push("「取代全部記錄」會刪除而家所有記錄，再用呢個檔取代（要再確認）。");
+    if (parsed.unparsedDates) {
+      lines.push("");
+      lines.push("有 " + parsed.unparsedDates + " 行嘅日期睇唔明，已留空，冇改成今日。");
+    }
+    var names = Object.keys(parsed.unmatchedEstates);
+    if (names.length) {
+      lines.push("");
+      var shown = names.slice(0, 8).map(function (n) {
+        return n + "（" + parsed.unmatchedEstates[n] + " 行）";
+      });
+      var more = names.length > 8 ? " 等 " + names.length + " 個" : "";
+      lines.push("未配對到名單嘅屋邨（會照原字存）：" + shown.join("、") + more + "。");
+    }
+    return lines.join("\n");
+  }
+
+  async function handleExcelFile(file) {
+    try {
+      if (typeof XLSX === "undefined") { toast("Excel 元件未能載入"); return; }
+      var buf = await file.arrayBuffer();
+      var table = readWorkbookTable(buf);
+      var parsed = parseExcelTable(table);
+      if (!parsed.hasHeaders) {
+        toast("檔案搵唔到可識別嘅欄位。請用本 app 匯出嘅 Excel，或包含「日期／屋邨／號碼」等標題。");
+        return;
+      }
+      var cls = classifyImportRows(parsed.rows);
+      pendingImport = { rows: parsed.rows, parsed: parsed, cls: cls };
+      $("importMsg").textContent = formatImportSummary(parsed, cls);
+      $("importMerge").disabled = !parsed.rows.length;
+      $("importReplace").disabled = !parsed.rows.length;
+      openDlg($("importDlg"));
+    } catch (err) {
+      console.error(err);
+      toast("匯入失敗：請用 Excel（.xlsx 或 .xls），並確保檔案未損壞。");
+    }
+  }
+
+  async function applyExcelImport(mode) {
+    var pending = pendingImport;
+    pendingImport = null;
+    closeDlg($("importDlg"));
+    if (!pending || !pending.rows.length) return;
+    if (mode === "replace") await clearAllRecords();
+    var existing = mode === "replace" ? [] : await allRecords();
+    var byKey = {};
+    existing.forEach(function (r) {
+      byKey[recordKey(r)] = r;
+    });
+    var now = new Date().toISOString();
+    var max = 0;
+    existing.forEach(function (r) { if (r.seq > max) max = r.seq || 0; });
+    var added = 0, updated = 0;
+    for (var i = 0; i < pending.rows.length; i++) {
+      var src = pending.rows[i];
+      var key = recordKey(src);
+      var rec;
+      if (byKey[key]) {
+        var old = byKey[key];
+        rec = {
+          id: old.id,
+          date: src.date,
+          estate: src.estate,
+          treeNo: src.treeNo,
+          species: src.species,
+          defect: src.defect,
+          recommendation: src.recommendation,
+          seq: old.seq || ++max,
+          createdAt: old.createdAt || now,
+          updatedAt: now
+        };
+        updated += 1;
+      } else {
+        rec = {
+          id: uid(),
+          date: src.date,
+          estate: src.estate,
+          treeNo: src.treeNo,
+          species: src.species,
+          defect: src.defect,
+          recommendation: src.recommendation,
+          seq: ++max,
+          createdAt: now,
+          updatedAt: now
+        };
+        added += 1;
+      }
+      byKey[key] = rec;
+      await putRecord(rec);
+    }
+    await loadRows();
+    state.page = 0;
+    render();
+    if (mode === "replace") toast("已用檔案取代，共 " + pending.rows.length + " 項");
+    else toast("已匯入：新增 " + added + " 項，更新 " + updated + " 項");
+  }
+
+
   function filledRowsFiltered() {
     var idxs = filteredIndexes();
     var out = [];
@@ -1253,6 +1741,7 @@
         date: norm(src.date),
         estate: norm(src.estate),
         treeNo: norm(src.treeNo),
+        species: resolveSpeciesStored(src.species),
         defect: norm(src.defect),
         recommendation: norm(src.recommendation),
         seq: typeof src.seq === "number" ? src.seq : ++max,
@@ -1317,9 +1806,55 @@
       var name = "HA-Monthly-Audit-" + todayISO() + (norm(state.query) ? "-篩選" : "") + ".xlsx";
       exportXlsx(rows, name);
     });
+    $("btnImport").addEventListener("click", function () {
+      hideKeypad();
+      $("importFile").click();
+    });
+    $("importFile").addEventListener("change", function () {
+      var file = $("importFile").files && $("importFile").files[0];
+      $("importFile").value = "";
+      if (!file) return;
+      handleExcelFile(file);
+    });
+    $("importCancel").addEventListener("click", function () {
+      pendingImport = null;
+      closeDlg($("importDlg"));
+    });
+    $("importMerge").addEventListener("click", async function () {
+      await applyExcelImport("merge");
+    });
+    $("importReplace").addEventListener("click", async function () {
+      var n = pendingImport && pendingImport.rows ? pendingImport.rows.length : 0;
+      closeDlg($("importDlg"));
+      var ok = await confirmDialog(
+        "取代全部記錄？",
+        "現有記錄會被刪除，再用呢個 Excel 嘅 " + n + " 項取代。確定繼續？",
+        "取代全部記錄",
+        true
+      );
+      if (!ok) {
+        if (pendingImport) openDlg($("importDlg"));
+        return;
+      }
+      await applyExcelImport("replace");
+    });
 
     $("estateDlgClose").addEventListener("click", function () { closeDlg($("estateDlg")); });
     $("estateSearch").addEventListener("input", renderEstateList);
+
+    window.addEventListener("resize", function () {
+      var pop = $("speciesSuggestPop");
+      var input = document.activeElement;
+      if (pop && !pop.hidden && input && input.getAttribute("aria-label") === "樹種") positionSpeciesSuggest(input);
+    });
+    document.addEventListener("scroll", function (ev) {
+      var pop = $("speciesSuggestPop");
+      if (!pop || pop.hidden) return;
+      if (ev.target && ev.target.id === "speciesSuggestPop") return;
+      var input = document.activeElement;
+      if (input && input.getAttribute("aria-label") === "樹種") positionSpeciesSuggest(input);
+      else hideSpeciesSuggest();
+    }, true);
 
     $("speciesDlgClose").addEventListener("click", function () { closeDlg($("speciesDlg")); });
     $("speciesDone").addEventListener("click", function () {

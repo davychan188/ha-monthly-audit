@@ -9,17 +9,17 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#1b5e3b">
   <meta name="format-detection" content="telephone=no">
-  <meta name="description" content="屋邨樹木缺陷離線記錄，列表每頁 10 棵，可匯出 Excel">
+  <meta name="description" content="屋邨樹木缺陷離線記錄，列表每頁 10 棵，可匯出同匯入 Excel">
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=7">
+  <link rel="stylesheet" href="./styles.css?v=8">
   <title>HA Monthly Audit</title>
 </head>
 <body>
   <header class="app">
     <div>
-      <h1>HA Monthly Audit <button type="button" class="ver" id="appVerMark" aria-label="打開版本改版說明">v7 改版</button></h1>
+      <h1>HA Monthly Audit <button type="button" class="ver" id="appVerMark" aria-label="打開版本改版說明">v8 改版</button></h1>
       <p class="sub">離線記錄 · 每頁 10 棵 · 號碼用九宮格 · Defect／Recommendation 可多選</p>
     </div>
     <div class="meta">
@@ -35,6 +35,7 @@
       <button type="button" class="secondary" id="btnNext">下一頁</button>
     </div>
     <button type="button" id="btnExport">匯出 Excel</button>
+    <button type="button" class="secondary" id="btnImport">匯入 Excel</button>
     <div class="search">
       <label class="sr-only" for="q">搜尋</label>
       <input id="q" type="search" placeholder="搜尋日期／屋邨／號碼／樹種／Defect／Recommendation" autocomplete="off">
@@ -108,7 +109,7 @@
       <button type="button" class="secondary" id="speciesDlgClose">關閉</button>
     </div>
     <div class="dlg-body">
-      <p class="hint">樹種係可選，唔填都得。可以搜尋中文或學名，或手寫清單冇嘅名稱。</p>
+      <p class="hint">樹種係可選，唔填都得。可喺表格入面用手寫或輸入（iPad 可用 Apple Pencil）。亦可以撳「清單」搜尋中文或學名，名單冇嘅可以手寫。</p>
       <label class="sr-only" for="speciesSearch">搜尋樹種</label>
       <input id="speciesSearch" type="search" placeholder="例如：細葉榕 或 Ficus" enterkeyhint="search" lang="zh-HK" autocomplete="off" autocorrect="off" spellcheck="false">
       <p class="hint" id="speciesPickCount"></p>
@@ -197,8 +198,21 @@
       <button type="button" class="secondary" id="changelogClose">關閉</button>
     </div>
     <div class="dlg-body">
-      <p class="changelog-current" id="changelogCurrent">呢個係 version 7 改版</p>
+      <p class="changelog-current" id="changelogCurrent">呢個係 version 8 改版</p>
       <ol class="changelog-list" id="changelogList"></ol>
+    </div>
+  </dialog>
+
+
+  <dialog class="modal" id="importDlg" aria-labelledby="importTitle">
+    <div class="dlg-head"><h3 id="importTitle">匯入 Excel</h3></div>
+    <div class="dlg-body">
+      <p id="importMsg" class="import-summary"></p>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="secondary" id="importCancel">取消</button>
+      <button type="button" id="importMerge">匯入（加入／更新）</button>
+      <button type="button" class="danger" id="importReplace">取代全部記錄</button>
     </div>
   </dialog>
 
@@ -215,12 +229,13 @@
   </dialog>
 
   <input id="restoreFile" type="file" accept="application/json,.json" hidden>
+  <input id="importFile" type="file" accept=".xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./vendor/xlsx.full.min.js?v=7"></script>
-  <script src="./estates.js?v=7"></script>
-  <script src="./species.js?v=7"></script>
-  <script src="./defects.js?v=7"></script>
-  <script src="./app.js?v=7"></script>
+  <script src="./vendor/xlsx.full.min.js?v=8"></script>
+  <script src="./estates.js?v=8"></script>
+  <script src="./species.js?v=8"></script>
+  <script src="./defects.js?v=8"></script>
+  <script src="./app.js?v=8"></script>
 </body>
 </html>
