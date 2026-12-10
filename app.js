@@ -1,15 +1,17 @@
-/* HA Monthly Audit — list UI, 10 rows per page (original app). */
+/* HA Monthly Audit — list UI, selectable 10 / 50 / 70 / 100 rows per page. */
 (function () {
   "use strict";
 
   var PAGE_SIZE = 10;
+  var PAGE_SIZES = [10, 50, 70, 100];
   var DB_NAME = "ha-monthly-audit";
   var DB_VERSION = 1;
   var STORE = "records";
   var PREFS_KEY = "ha-monthly-audit-prefs";
-  var APP_VER = "8";
+  var APP_VER = "9";
 
   var CHANGELOG = [
+    { ver: "9", text: "每頁棵數可選 10、50、70 或 100 棵，選擇會記住。" },
     { ver: "8", text: "可以匯入 Excel：預設會加入新記錄，同一日期＋屋邨＋號碼會更新；取代全部要再確認。樹種欄可直接輸入，iPad 亦可用 Apple Pencil 手寫。" },
     { ver: "7", text: "加入可選樹種欄；可喺清單揀或搜尋中文／學名，名單冇嘅都可以手寫。" },
     { ver: "6", text: "加入呢份版本改版說明。" },
@@ -419,7 +421,16 @@
     if (state.lastEstate && !norm(row.estate)) row.estate = state.lastEstate;
   }
 
-  function padToPageMultiple() {
+  function isPaddingRow(row) {
+    return !isFilled(row) && !norm(row.date) && !norm(row.species) && !row.persisted;
+  }
+
+  function padToPageMultiple(trimTrailing) {
+    if (trimTrailing) {
+      while (state.rows.length && isPaddingRow(state.rows[state.rows.length - 1])) {
+        state.rows.pop();
+      }
+    }
     if (!state.rows.length) {
       for (var i = 0; i < PAGE_SIZE; i++) state.rows.push(emptyRow(i + 1));
       return;
@@ -432,6 +443,29 @@
       applyLastToEmpty(r);
       state.rows.push(r);
     }
+  }
+
+  function normalizePageSize(value) {
+    var n = parseInt(value, 10);
+    return PAGE_SIZES.indexOf(n) === -1 ? 10 : n;
+  }
+
+  function syncPageSizeSelect() {
+    var sel = $("pageSize");
+    if (sel) sel.value = String(PAGE_SIZE);
+  }
+
+  function setPageSize(value) {
+    var next = normalizePageSize(value);
+    var oldStart = state.page * PAGE_SIZE;
+    PAGE_SIZE = next;
+    var prefs = loadPrefs();
+    prefs.pageSize = PAGE_SIZE;
+    savePrefs(prefs);
+    padToPageMultiple(true);
+    state.page = Math.floor(oldStart / PAGE_SIZE);
+    syncPageSizeSelect();
+    render();
   }
 
   function maxSeq() {
@@ -1794,6 +1828,7 @@
   function bind() {
     $("btnPrev").addEventListener("click", function () { goPage(-1); });
     $("btnNext").addEventListener("click", function () { goPage(1); });
+    $("pageSize").addEventListener("change", function () { setPageSize($("pageSize").value); });
     $("q").addEventListener("input", function () {
       state.query = $("q").value;
       state.page = 0;
@@ -2054,6 +2089,8 @@
     paintVersion();
     var prefs = loadPrefs();
     state.lastEstate = prefs.lastEstate || "";
+    PAGE_SIZE = normalizePageSize(prefs.pageSize);
+    syncPageSizeSelect();
     bind();
     renderNumpadKeys();
     try {

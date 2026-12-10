@@ -161,6 +161,28 @@ header.app button.icon-btn {
   white-space: nowrap;
 }
 .pager button { min-height: 44px; }
+
+.page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--green-dark);
+  white-space: nowrap;
+  margin-left: 4px;
+}
+.page-size select {
+  min-height: 44px;
+  border: 1px solid #9cb8a8;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--green-dark);
+  font: inherit;
+  font-weight: 700;
+  padding: 6px 8px;
+}
+
 .search { flex: 1; min-width: 160px; }
 .search input { min-height: 44px; }
 

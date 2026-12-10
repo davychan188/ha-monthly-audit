@@ -1,12 +1,12 @@
 # HA Monthly Audit
 
-屋邨樹木缺陷離線記錄（日期、屋邨、號碼、Defect、Recommendation）。以列表形式顯示，每頁 10 棵，操作接近 Field Tree Schedule。資料只存在你部電話或 iPad 嘅瀏覽器，唔會上載到伺服器。可匯出同匯入 Excel。
+屋邨樹木缺陷離線記錄（日期、屋邨、號碼、Defect、Recommendation）。以列表形式顯示，每頁可選 10、50、70 或 100 棵，操作接近 Field Tree Schedule。資料只存在你部電話或 iPad 嘅瀏覽器，唔會上載到伺服器。可匯出同匯入 Excel。
 
 ## 點樣打開
 
 建議用 HTTPS 網站（GitHub Pages）：
 
-[https://davychan188.github.io/ha-monthly-audit/?v=8](https://davychan188.github.io/ha-monthly-audit/?v=8)
+[https://davychan188.github.io/ha-monthly-audit/?v=9](https://davychan188.github.io/ha-monthly-audit/?v=9)
 
 本地測試可喺呢個資料夾執行：
 
@@ -14,7 +14,7 @@
 python3 -m http.server 8080
 ```
 
-然後用 Chrome 或 Safari 打開 `http://本機或伺服器位址:8080/?v=8`。Service Worker 同「加入主畫面」喺 `file://` 唔會生效。
+然後用 Chrome 或 Safari 打開 `http://本機或伺服器位址:8080/?v=9`。Service Worker 同「加入主畫面」喺 `file://` 唔會生效。
 
 ## 加入主畫面
 
@@ -36,11 +36,11 @@ python3 -m http.server 8080
 
 若要用 Apple Pencil 喺欄位手寫，請喺「設定 > Apple Pencil」開啟 **Scribble（隨手寫）**。
 
-畫面標題旁邊會顯示目前版本（例如「v8 改版」）。撳呢個標記可打開改版說明，睇每個版本改咗咩。如果主畫面開住嘅仍係舊版，請用帶 `?v=8` 嘅連結再開一次，或喺 Safari／Chrome 重新載入後再加入主畫面。
+畫面標題旁邊會顯示目前版本（例如「v9 改版」）。撳呢個標記可打開改版說明，睇每個版本改咗咩。如果主畫面開住嘅仍係舊版，請用帶 `?v=9` 嘅連結再開一次，或喺 Safari／Chrome 重新載入後再加入主畫面。
 
 ## 點樣用（列表）
 
-畫面係一張表，每頁 10 行（唔夠 10 行會補空白行）。撳「下一頁」可以再加 10 行。
+畫面係一張表。工具列「每頁」可選 10、50、70 或 100 棵，選擇會記住。唔夠一頁會補空白行。撳「下一頁」可以再加一頁空白行。
 
 欄位由左至右：
 
@@ -92,7 +92,7 @@ Crown cleaning、Crown reduction、Crown thinning、Crown raising、Staking、Ca
 
 ## 改版紀錄
 
-標題旁邊嘅「v8 改版」可以打開應用程式入面嘅改版說明。呢個係 version 8 改版。
+標題旁邊嘅「v9 改版」可以打開應用程式入面嘅改版說明。呢個係 version 9 改版。
 
 - **v1**：初版離線記錄（屋邨、日期、樹號碼、defect），可匯出 Excel，Android / iPad 可加入主畫面離線用。
 - **v2**：改成列表，一頁 10 棵；欄位：日期、屋邨、號碼、Defect、Recommendation；號碼用九宮格；Defect 快捷鍵（dead branch, broken branch, hanger, leaning, BRRD, sparse foliage, dead tree, imbalanced crown, overgrown, Root plate movement, dead fronds）；Recommendation 選項。
@@ -102,3 +102,4 @@ Crown cleaning、Crown reduction、Crown thinning、Crown raising、Staking、Ca
 - **v6**：加入呢份版本改版說明。
 - **v7**：加入可選樹種欄；可喺清單揀或搜尋中文／學名，名單冇嘅都可以手寫。
 - **v8**：可以匯入 Excel：預設會加入新記錄，同一日期＋屋邨＋號碼會更新；取代全部要再確認。樹種欄可直接輸入，iPad 亦可用 Apple Pencil 手寫。
+- **v9**：每頁棵數可選 10、50、70 或 100 棵，選擇會記住。
