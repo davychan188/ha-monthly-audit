@@ -13,13 +13,13 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=9">
+  <link rel="stylesheet" href="./styles.css?v=10">
   <title>HA Monthly Audit</title>
 </head>
 <body>
   <header class="app">
     <div>
-      <h1>HA Monthly Audit <button type="button" class="ver" id="appVerMark" aria-label="打開版本改版說明">v9 改版</button></h1>
+      <h1>HA Monthly Audit <button type="button" class="ver" id="appVerMark" aria-label="打開版本改版說明">v10 改版</button></h1>
       <p class="sub">離線記錄 · 每頁可選 10／50／70／100 棵 · 號碼用九宮格 · Defect／Recommendation 可多選</p>
     </div>
     <div class="meta">
@@ -49,6 +49,10 @@
       <input id="q" type="search" placeholder="搜尋日期／屋邨／號碼／樹種／Defect／Recommendation" autocomplete="off">
     </div>
   </div>
+  <div class="sort-bar" id="sortBar" hidden>
+    <span id="sortLabel"></span>
+    <button type="button" class="secondary" id="btnSortReset">原本次序</button>
+  </div>
 
   <main>
     <div class="sheet-wrap" id="wrap">
@@ -66,10 +70,10 @@
         <thead>
           <tr>
             <th>#</th>
-            <th>日期</th>
-            <th>屋邨</th>
-            <th>號碼</th>
-            <th>樹種</th>
+            <th class="sortable" data-sort="date" aria-sort="none"><button type="button" class="sort-btn" data-sort="date" aria-label="按日期排序">日期 <span class="sort-ind" aria-hidden="true">↕</span></button></th>
+            <th class="sortable" data-sort="estate" aria-sort="none"><button type="button" class="sort-btn" data-sort="estate" aria-label="按屋邨排序">屋邨 <span class="sort-ind" aria-hidden="true">↕</span></button></th>
+            <th class="sortable" data-sort="treeNo" aria-sort="none"><button type="button" class="sort-btn" data-sort="treeNo" aria-label="按號碼排序">號碼 <span class="sort-ind" aria-hidden="true">↕</span></button></th>
+            <th class="sortable" data-sort="species" aria-sort="none"><button type="button" class="sort-btn" data-sort="species" aria-label="按樹種排序">樹種 <span class="sort-ind" aria-hidden="true">↕</span></button></th>
             <th>Defect</th>
             <th>Recommendation</th>
             <th class="act"></th>
@@ -104,7 +108,7 @@
     </div>
     <div class="dlg-body">
       <label class="sr-only" for="estateSearch">搜尋屋邨</label>
-      <input id="estateSearch" type="search" placeholder="搜尋中文或英文屋邨名稱" enterkeyhint="search">
+      <input id="estateSearch" type="search" placeholder="搜尋中文、英文或代碼（例如 SWA）" enterkeyhint="search">
       <p class="hint" id="estatePickCount"></p>
       <ul class="picker-list" id="estateList"></ul>
     </div>
@@ -206,7 +210,7 @@
       <button type="button" class="secondary" id="changelogClose">關閉</button>
     </div>
     <div class="dlg-body">
-      <p class="changelog-current" id="changelogCurrent">呢個係 version 9 改版</p>
+      <p class="changelog-current" id="changelogCurrent">呢個係 version 10 改版</p>
       <ol class="changelog-list" id="changelogList"></ol>
     </div>
   </dialog>
@@ -240,10 +244,10 @@
   <input id="importFile" type="file" accept=".xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./vendor/xlsx.full.min.js?v=9"></script>
-  <script src="./estates.js?v=9"></script>
-  <script src="./species.js?v=9"></script>
-  <script src="./defects.js?v=9"></script>
-  <script src="./app.js?v=9"></script>
+  <script src="./vendor/xlsx.full.min.js?v=10"></script>
+  <script src="./estates.js?v=10"></script>
+  <script src="./species.js?v=10"></script>
+  <script src="./defects.js?v=10"></script>
+  <script src="./app.js?v=10"></script>
 </body>
 </html>

@@ -759,3 +759,33 @@ table.sheet td.species-cell { padding: 0; vertical-align: stretch; }
   font-size: 14px;
   font-weight: 500;
 }
+
+/* v10 sorting */
+table.sheet th.sortable { padding: 0; }
+table.sheet th .sort-btn {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 4px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+table.sheet th.sorted .sort-btn { text-decoration: underline; text-underline-offset: 3px; }
+table.sheet th .sort-ind { font-size: 11px; opacity: .85; margin-left: 2px; }
+.sort-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  font-size: 14px;
+  color: var(--green-dark);
+}
+.sort-bar[hidden] { display: none !important; }
+.sort-bar button { min-height: 36px; padding: 4px 12px; }
+.prefixes button { min-width: 72px; font-size: 15px; }
+table.sheet col.c-tree { width: 104px; }

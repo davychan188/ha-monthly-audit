@@ -8,9 +8,10 @@
   var DB_VERSION = 1;
   var STORE = "records";
   var PREFS_KEY = "ha-monthly-audit-prefs";
-  var APP_VER = "9";
+  var APP_VER = "10";
 
   var CHANGELOG = [
+    { ver: "10", text: "樹木號碼開頭跟屋邨代碼（例如新圍苑 SWA-T；AT／TG 變成 SWA-AT／SWA-TG）；加入晉昇工廠大廈，可用代碼搜尋屋邨；空白行唔再自動填上一個屋邨；撳欄位標題可按日期、屋邨、號碼、樹種排序。" },
     { ver: "9", text: "每頁棵數可選 10、50、70 或 100 棵，選擇會記住。" },
     { ver: "8", text: "可以匯入 Excel：預設會加入新記錄，同一日期＋屋邨＋號碼會更新；取代全部要再確認。樹種欄可直接輸入，iPad 亦可用 Apple Pencil 手寫。" },
     { ver: "7", text: "加入可選樹種欄；可喺清單揀或搜尋中文／學名，名單冇嘅都可以手寫。" },
@@ -162,9 +163,76 @@
     var q = norm(raw);
     if (!q) return true;
     if ((e.name || "").indexOf(q) !== -1) return true;
+    if (e.code && e.code.toLowerCase().indexOf(q.toLowerCase()) === 0) return true;
     var nq = searchTokens(q);
     if (!nq.length) return true;
-    return tokensMatch(searchTokens((e.name || "") + " " + (e.english || "")), nq);
+    var hay = (e.name || "") + " " + (e.english || "") + " " + (e.code || "") + " " + ((e.aliases || []).join(" "));
+    return tokensMatch(searchTokens(hay), nq);
+  }
+
+  function estateCodeOf(name) {
+    var meta = estateMeta(norm(name));
+    return meta && meta.code ? String(meta.code).toUpperCase() : "";
+  }
+
+  /* ---- 樹木號碼前綴：{屋邨代碼}-T（或 -AT／-TG） ---- */
+  var ESTATE_CODES_LONGEST = null;
+  function estateCodesLongest() {
+    if (ESTATE_CODES_LONGEST) return ESTATE_CODES_LONGEST;
+    var seen = {};
+    ESTATE_CODES_LONGEST = [];
+    ESTATES.forEach(function (e) {
+      var c = String(e.code || "").toUpperCase();
+      if (c && !seen[c]) { seen[c] = true; ESTATE_CODES_LONGEST.push(c); }
+    });
+    ESTATE_CODES_LONGEST.sort(function (a, b) { return b.length - a.length || (a < b ? -1 : 1); });
+    return ESTATE_CODES_LONGEST;
+  }
+
+  /* 拆開號碼：code（已有屋邨代碼先有）、kind（T／AT／TG）、rest（其餘）。 */
+  function splitTreeNo(v) {
+    var s = normTree(v);
+    var codes = estateCodesLongest();
+    for (var i = 0; i < codes.length; i++) {
+      var c = codes[i];
+      if (s.indexOf(c + "-") === 0) {
+        var rest = s.slice(c.length + 1);
+        var m = /^(AT|TG|T)(.*)$/.exec(rest);
+        if (m) return { code: c, kind: m[1], rest: m[2], raw: s };
+        return { code: c, kind: "", rest: rest, raw: s };
+      }
+    }
+    var m2 = /^(AT|TG|T)(.*)$/.exec(s);
+    if (m2) return { code: "", kind: m2[1], rest: m2[2], raw: s };
+    return { code: "", kind: "", rest: s, raw: s };
+  }
+
+  function defaultTreePrefix(row) {
+    var code = row ? estateCodeOf(row.estate) : "";
+    return code ? code + "-T" : "";
+  }
+
+  /* 將號碼改成跟屋邨代碼。冇代碼（未揀屋邨或名單以外）就保持原樣。 */
+  function withEstateCode(treeNo, estate) {
+    var code = estateCodeOf(estate);
+    var s = normTree(treeNo);
+    if (!code) return s;
+    if (!s) return code + "-T";
+    var p = splitTreeNo(s);
+    if (p.code) {
+      if (p.code === code) return s;
+      return code + "-" + s.slice(p.code.length + 1);
+    }
+    if (p.kind) return code + "-" + s;
+    if (/^\d/.test(s)) return code + "-T" + s;
+    return s;
+  }
+
+  function isPrefixOnly(v) {
+    var s = normTree(v);
+    if (!s) return true;
+    var p = splitTreeNo(s);
+    return !!p.kind && !p.rest;
   }
 
   function zhLine(sp) {
@@ -313,7 +381,8 @@
     numTargetId: null,
     confirmResolver: null,
     deferredInstall: null,
-    lastEstate: "",
+    sortKey: "",
+    sortDir: "asc",
     saveTimer: 0
   };
 
@@ -361,7 +430,7 @@
       id: uid(),
       seq: seq || 0,
       date: "",
-      estate: state.lastEstate || "",
+      estate: "",
       treeNo: "",
       species: "",
       defect: "",
@@ -408,18 +477,7 @@
     };
   }
 
-  function rememberFrom(row) {
-    if (norm(row.estate)) state.lastEstate = row.estate;
-    var p = loadPrefs();
-    p.lastEstate = state.lastEstate;
-    savePrefs(p);
-  }
-
-  function applyLastToEmpty(row) {
-    if (isFilled(row)) return;
-    /* 日期唔預先填；只可帶入上次屋邨。 */
-    if (state.lastEstate && !norm(row.estate)) row.estate = state.lastEstate;
-  }
+  /* v10：唔再預設屋邨。空白行嘅屋邨保持空白，直到用家自己揀。 */
 
   function isPaddingRow(row) {
     return !isFilled(row) && !norm(row.date) && !norm(row.species) && !row.persisted;
@@ -440,7 +498,6 @@
     var base = maxSeq();
     for (var j = 0; j < PAGE_SIZE - rem; j++) {
       var r = emptyRow(base + j + 1);
-      applyLastToEmpty(r);
       state.rows.push(r);
     }
   }
@@ -492,8 +549,132 @@
 
   function isViewLimited() { return !!norm(state.query); }
 
+  /* ---- 排序（只影響顯示次序，唔改 seq／原本次序） ---- */
+  var SORT_KEYS = ["date", "estate", "treeNo", "species"];
+  var SORT_LABELS = { date: "日期", estate: "屋邨", treeNo: "號碼", species: "樹種" };
+
+  function naturalCompare(a, b) {
+    var ax = String(a || "").toUpperCase().match(/\d+|\D+/g) || [];
+    var bx = String(b || "").toUpperCase().match(/\d+|\D+/g) || [];
+    var n = Math.min(ax.length, bx.length);
+    for (var i = 0; i < n; i++) {
+      var x = ax[i], y = bx[i];
+      var xd = /^\d/.test(x), yd = /^\d/.test(y);
+      if (xd && yd) {
+        var dx = parseInt(x, 10), dy = parseInt(y, 10);
+        if (dx !== dy) return dx < dy ? -1 : 1;
+      } else if (x !== y) {
+        return x < y ? -1 : 1;
+      }
+    }
+    return ax.length === bx.length ? 0 : (ax.length < bx.length ? -1 : 1);
+  }
+
+  function zhCompare(a, b) {
+    try { return String(a).localeCompare(String(b), "zh-HK"); } catch (e) { return a < b ? -1 : (a > b ? 1 : 0); }
+  }
+
+  /* 號碼：先按代碼，再按 T／AT／TG，再按數字（自然排序）。冇代碼嘅排喺有代碼之後。 */
+  function compareTreeNo(a, b) {
+    var pa = splitTreeNo(a), pb = splitTreeNo(b);
+    if (pa.code !== pb.code) {
+      if (!pa.code) return 1;
+      if (!pb.code) return -1;
+      return pa.code < pb.code ? -1 : 1;
+    }
+    var order = { T: 0, AT: 1, TG: 2 };
+    var ka = pa.kind ? order[pa.kind] : 3, kb = pb.kind ? order[pb.kind] : 3;
+    if (ka !== kb) return ka < kb ? -1 : 1;
+    var ra = pa.kind || pa.code ? pa.rest : pa.raw;
+    var rb = pb.kind || pb.code ? pb.rest : pb.raw;
+    return naturalCompare(ra, rb);
+  }
+
+  function compareRowsBy(key, a, b) {
+    if (key === "date") return (a.date || "") < (b.date || "") ? -1 : ((a.date || "") > (b.date || "") ? 1 : 0);
+    if (key === "estate") return zhCompare(norm(a.estate), norm(b.estate));
+    if (key === "species") return zhCompare(norm(a.species), norm(b.species));
+    if (key === "treeNo") return compareTreeNo(a.treeNo, b.treeNo);
+    return 0;
+  }
+
+  function sortValueBlank(key, r) {
+    if (key === "date") return !norm(r.date);
+    if (key === "estate") return !norm(r.estate);
+    if (key === "species") return !norm(r.species);
+    if (key === "treeNo") return !norm(r.treeNo);
+    return false;
+  }
+
+  function viewIndexes() {
+    var idxs = filteredIndexes();
+    var key = state.sortKey;
+    if (!key || SORT_KEYS.indexOf(key) === -1) return idxs;
+    var filled = [], rest = [];
+    idxs.forEach(function (i) {
+      if (isFilled(state.rows[i])) filled.push(i); else rest.push(i);
+    });
+    var dir = state.sortDir === "desc" ? -1 : 1;
+    filled.sort(function (ia, ib) {
+      var a = state.rows[ia], b = state.rows[ib];
+      var ba = sortValueBlank(key, a), bb = sortValueBlank(key, b);
+      if (ba !== bb) return ba ? 1 : -1; /* 空白永遠排後面 */
+      var c = ba ? 0 : compareRowsBy(key, a, b);
+      if (c !== 0) return c * dir;
+      return (a.seq || 0) - (b.seq || 0) || ia - ib;
+    });
+    return filled.concat(rest);
+  }
+
+  function saveSortPref() {
+    var p = loadPrefs();
+    p.sortKey = state.sortKey || "";
+    p.sortDir = state.sortDir || "asc";
+    savePrefs(p);
+  }
+
+  function cycleSort(key) {
+    if (SORT_KEYS.indexOf(key) === -1) return;
+    hideKeypad();
+    hideSpeciesSuggest();
+    if (state.sortKey !== key) { state.sortKey = key; state.sortDir = "asc"; }
+    else if (state.sortDir === "asc") { state.sortDir = "desc"; }
+    else { state.sortKey = ""; state.sortDir = "asc"; }
+    state.page = 0;
+    saveSortPref();
+    render();
+  }
+
+  function resetSort() {
+    state.sortKey = "";
+    state.sortDir = "asc";
+    state.page = 0;
+    saveSortPref();
+    render();
+  }
+
+  function paintSortHeaders() {
+    var ths = document.querySelectorAll("table.sheet thead th[data-sort]");
+    for (var i = 0; i < ths.length; i++) {
+      var th = ths[i];
+      var key = th.getAttribute("data-sort");
+      var active = state.sortKey === key;
+      th.classList.toggle("sorted", active);
+      th.setAttribute("aria-sort", active ? (state.sortDir === "desc" ? "descending" : "ascending") : "none");
+      var ind = th.querySelector(".sort-ind");
+      if (ind) ind.textContent = active ? (state.sortDir === "desc" ? "▼" : "▲") : "↕";
+    }
+    var bar = $("sortBar");
+    if (bar) {
+      var on = !!state.sortKey;
+      bar.hidden = !on;
+      var lab = $("sortLabel");
+      if (lab && on) lab.textContent = "排序：" + SORT_LABELS[state.sortKey] + (state.sortDir === "desc" ? "（大 → 細）" : "（細 → 大）");
+    }
+  }
+
   function pageCount() {
-    return Math.max(1, Math.ceil(filteredIndexes().length / PAGE_SIZE));
+    return Math.max(1, Math.ceil(viewIndexes().length / PAGE_SIZE));
   }
 
   function filledCount() {
@@ -508,7 +689,6 @@
   }
 
   function scheduleSave(row) {
-    rememberFrom(row);
     clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(function () { persistRow(row); }, 280);
   }
@@ -558,7 +738,8 @@
     $("btnNext").disabled = isViewLimited() && state.page >= pageCount() - 1;
     updateCount();
 
-    var indexes = filteredIndexes();
+    paintSortHeaders();
+    var indexes = viewIndexes();
     var start = state.page * PAGE_SIZE;
     var slice = indexes.slice(start, start + PAGE_SIZE);
     var tbody = $("tbody");
@@ -587,7 +768,6 @@
     date.addEventListener("focus", function () { hideKeypad(); setActive(tr); });
     date.addEventListener("change", function () {
       row.date = date.value;
-      rememberFrom(row);
       scheduleSave(row);
       maybeWarnDup(row);
     });
@@ -637,7 +817,17 @@
       row.treeNo = tree.value;
       scheduleSave(row);
     });
-    tree.addEventListener("blur", function () { maybeWarnDup(row); });
+    tree.addEventListener("blur", function () {
+      if (estateCodeOf(row.estate) && norm(row.treeNo)) {
+        var fixed = withEstateCode(row.treeNo, row.estate);
+        if (fixed !== row.treeNo) {
+          row.treeNo = fixed;
+          tree.value = fixed;
+          scheduleSave(row);
+        }
+      }
+      maybeWarnDup(row);
+    });
     tree.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter") {
         ev.preventDefault();
@@ -799,7 +989,6 @@
       var base = maxSeq();
       for (var i = 0; i < PAGE_SIZE; i++) {
         var r = emptyRow(base + i + 1);
-        applyLastToEmpty(r);
         state.rows.push(r);
       }
       state.page += 1;
@@ -823,7 +1012,11 @@
 
   function setRowEstate(row, name) {
     row.estate = name || "";
-    rememberFrom(row);
+    /* 揀或改屋邨：號碼跟新屋邨代碼。空白 → {CODE}-T；T12 → {CODE}-T12；舊代碼換成新代碼。 */
+    if (estateCodeOf(row.estate)) {
+      var next = withEstateCode(row.treeNo, row.estate);
+      if (next !== normTree(row.treeNo) || next !== row.treeNo) row.treeNo = next;
+    }
     scheduleSave(row);
     render();
   }
@@ -847,10 +1040,10 @@
       zh.className = "zh";
       zh.textContent = e.name;
       names.appendChild(zh);
-      if (e.english) {
+      if (e.english || e.code) {
         var en = document.createElement("span");
         en.className = "en";
-        en.textContent = e.english;
+        en.textContent = (e.english || "") + (e.code ? (e.english ? " · " : "") + e.code : "");
         names.appendChild(en);
       }
       b.appendChild(names);
@@ -1091,7 +1284,6 @@
     var row = rowById(state.defectTargetId);
     if (!row) return;
     row.defect = joinList(arr);
-    rememberFrom(row);
     scheduleSave(row);
     renderDefectPicker();
     var btn = document.querySelector('tr[data-id="' + row.id + '"] td.def-cell button .val');
@@ -1178,7 +1370,6 @@
       b.addEventListener("click", function () {
         if (!row) return;
         row.recommendation = joinList(toggleList(parseList(row.recommendation), d, d));
-        rememberFrom(row);
         scheduleSave(row);
         renderRecPicker();
         var cell = document.querySelector('tr[data-id="' + row.id + '"] td.rec-cell button .val');
@@ -1198,6 +1389,13 @@
     document.body.classList.add("numpad-open");
     var row = rowById(rowId);
     $("numpadLabel").textContent = "號碼" + (row && row.estate ? " · " + row.estate : "");
+    /* 有屋邨代碼而號碼係空白：顯示 {CODE}-T。舊號碼（例如 T12）打開時唔改，開始輸入先跟代碼。 */
+    if (row && estateCodeOf(row.estate) && !norm(row.treeNo)) {
+      row.treeNo = defaultTreePrefix(row);
+      var inp = document.querySelector('tr[data-id="' + row.id + '"] input[aria-label="號碼"]');
+      if (inp) inp.value = row.treeNo;
+      scheduleSave(row);
+    }
     renderNumpadKeys();
     syncPrefixButtons();
   }
@@ -1244,6 +1442,29 @@
     return m ? m[1].toUpperCase() : "";
   }
 
+  /* 號碼開頭要保留嘅前綴（包括屋邨代碼）。 */
+  function protectedPrefix(v, row) {
+    var s = normTree(v);
+    var p = splitTreeNo(s);
+    if (p.code) {
+      var full = p.code + "-" + p.kind;
+      return s.indexOf(full) === 0 ? full : p.code + "-";
+    }
+    if (row && estateCodeOf(row.estate) && p.kind) return p.kind;
+    return treePrefix(s);
+  }
+
+  /* 編輯號碼時，如該行有屋邨代碼，將舊式 T／AT／TG 號碼加上代碼。 */
+  function normalizeEditedTreeNo(row, v) {
+    if (!row || !estateCodeOf(row.estate)) return v;
+    return withEstateCode(v, row.estate);
+  }
+
+  function refreshTreeCell(row) {
+    var inp = document.querySelector('tr[data-id="' + row.id + '"] input[aria-label="號碼"]');
+    if (inp && inp.value !== (row.treeNo || "")) inp.value = row.treeNo || "";
+  }
+
   function applyTreeValue(v) {
     var input = treeInput();
     var row = rowById(state.numTargetId);
@@ -1275,31 +1496,61 @@
     var input = treeInput();
     var row = rowById(state.numTargetId);
     if (!input || !row) return;
+    var code = estateCodeOf(row.estate);
     var v = String(input.value || "");
     if (key === "⌫") {
-      var p = treePrefix(v);
-      v = (p && v === p) ? "" : v.slice(0, -1);
+      if (code) {
+        v = normalizeEditedTreeNo(row, v);
+        var keep = protectedPrefix(v, row);
+        if (!v || (keep && v === keep)) v = keep || "";
+        else {
+          v = v.slice(0, -1);
+          if (keep && v.length < keep.length) v = keep;
+        }
+      } else {
+        var p = treePrefix(v);
+        v = (p && v === p) ? "" : v.slice(0, -1);
+      }
     } else if (key === "清空") {
-      v = treePrefix(v);
+      if (code) {
+        v = code + "-T";
+      } else {
+        v = treePrefix(v);
+      }
     } else {
-      v += key;
+      if (code && !norm(v)) v = defaultTreePrefix(row);
+      v = v + key;
+      v = normalizeEditedTreeNo(row, v);
     }
     applyTreeValue(v);
   }
 
   function applyPrefix(prefix) {
     var input = treeInput();
+    var row = rowById(state.numTargetId);
     if (!input) return;
-    var v = String(input.value || "").replace(/^(AT|TG|T)/i, "");
-    applyTreeValue(prefix + v);
+    var code = row ? estateCodeOf(row.estate) : "";
+    var v = String(input.value || "");
+    var parts = splitTreeNo(v);
+    var rest = parts.kind ? parts.rest : (parts.code ? parts.rest : normTree(v));
+    if (code) applyTreeValue(code + "-" + prefix + rest);
+    else applyTreeValue(prefix + rest.replace(/^(AT|TG|T)/i, ""));
   }
 
   function syncPrefixButtons() {
     var input = treeInput();
-    var cur = input ? treePrefix(input.value) : "";
+    var row = rowById(state.numTargetId);
+    var code = row ? estateCodeOf(row.estate) : "";
+    var cur = "";
+    if (input) {
+      var parts = splitTreeNo(input.value);
+      cur = parts.kind || "";
+    }
     var btns = $("numpadPrefixes").querySelectorAll("button");
     for (var i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle("on", btns[i].getAttribute("data-prefix") === cur);
+      var kind = btns[i].getAttribute("data-prefix");
+      btns[i].textContent = code ? code + "-" + kind : kind;
+      btns[i].classList.toggle("on", kind === cur);
     }
   }
 
@@ -1339,7 +1590,7 @@
     hideKeypad();
     if (!isFilled(row) && !norm(row.estate)) {
       row.date = "";
-      row.estate = state.lastEstate || "";
+      row.estate = "";
       row.treeNo = "";
       row.species = "";
       row.defect = "";
@@ -1356,7 +1607,7 @@
     if (!ok) return;
     if (row.persisted) await deleteRecord(row.id);
     row.date = "";
-    row.estate = state.lastEstate || "";
+    row.estate = "";
     row.treeNo = "";
     row.species = "";
     row.defect = "";
@@ -1513,8 +1764,14 @@
     for (i = 0; i < ESTATES.length; i++) {
       e = ESTATES[i];
       if ((e.english || "").toLowerCase() === nq) exactEn.push(e);
+      else if ((e.aliases || []).some(function (a) { return a.toLowerCase() === nq; })) exactEn.push(e);
     }
     if (exactEn.length === 1) return { name: exactEn[0].name, matched: true };
+    var codeHits = [];
+    for (i = 0; i < ESTATES.length; i++) {
+      if (ESTATES[i].code && ESTATES[i].code.toLowerCase() === nq) codeHits.push(ESTATES[i]);
+    }
+    if (codeHits.length === 1) return { name: codeHits[0].name, matched: true };
     var hits = [];
     for (i = 0; i < ESTATES.length; i++) {
       if (estateMatchesQuery(ESTATES[i], q)) hits.push(ESTATES[i]);
@@ -1814,14 +2071,6 @@
     });
     state.rows = recs.map(function (r, i) { return fromStored(r, i); });
     padToPageMultiple();
-    if (!state.lastEstate) {
-      var lastFilled = null;
-      for (var i = state.rows.length - 1; i >= 0; i--) {
-        if (isFilled(state.rows[i])) { lastFilled = state.rows[i]; break; }
-      }
-      if (lastFilled) rememberFrom(lastFilled);
-    }
-    state.rows.forEach(applyLastToEmpty);
     render();
   }
 
@@ -1829,6 +2078,10 @@
     $("btnPrev").addEventListener("click", function () { goPage(-1); });
     $("btnNext").addEventListener("click", function () { goPage(1); });
     $("pageSize").addEventListener("change", function () { setPageSize($("pageSize").value); });
+    document.querySelectorAll("table.sheet thead .sort-btn").forEach(function (b) {
+      b.addEventListener("click", function () { cycleSort(b.getAttribute("data-sort")); });
+    });
+    $("btnSortReset").addEventListener("click", function () { resetSort(); });
     $("q").addEventListener("input", function () {
       state.query = $("q").value;
       state.page = 0;
@@ -2088,8 +2341,11 @@
   async function init() {
     paintVersion();
     var prefs = loadPrefs();
-    state.lastEstate = prefs.lastEstate || "";
     PAGE_SIZE = normalizePageSize(prefs.pageSize);
+    if (SORT_KEYS.indexOf(prefs.sortKey) !== -1) {
+      state.sortKey = prefs.sortKey;
+      state.sortDir = prefs.sortDir === "desc" ? "desc" : "asc";
+    }
     syncPageSizeSelect();
     bind();
     renderNumpadKeys();

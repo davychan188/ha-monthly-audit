@@ -6,7 +6,7 @@
 
 建議用 HTTPS 網站（GitHub Pages）：
 
-[https://davychan188.github.io/ha-monthly-audit/?v=9](https://davychan188.github.io/ha-monthly-audit/?v=9)
+[https://davychan188.github.io/ha-monthly-audit/?v=10](https://davychan188.github.io/ha-monthly-audit/?v=10)
 
 本地測試可喺呢個資料夾執行：
 
@@ -14,7 +14,7 @@
 python3 -m http.server 8080
 ```
 
-然後用 Chrome 或 Safari 打開 `http://本機或伺服器位址:8080/?v=9`。Service Worker 同「加入主畫面」喺 `file://` 唔會生效。
+然後用 Chrome 或 Safari 打開 `http://本機或伺服器位址:8080/?v=10`。Service Worker 同「加入主畫面」喺 `file://` 唔會生效。
 
 ## 加入主畫面
 
@@ -36,7 +36,7 @@ python3 -m http.server 8080
 
 若要用 Apple Pencil 喺欄位手寫，請喺「設定 > Apple Pencil」開啟 **Scribble（隨手寫）**。
 
-畫面標題旁邊會顯示目前版本（例如「v9 改版」）。撳呢個標記可打開改版說明，睇每個版本改咗咩。如果主畫面開住嘅仍係舊版，請用帶 `?v=9` 嘅連結再開一次，或喺 Safari／Chrome 重新載入後再加入主畫面。
+畫面標題旁邊會顯示目前版本（例如「v10 改版」）。撳呢個標記可打開改版說明，睇每個版本改咗咩。如果主畫面開住嘅仍係舊版，請用帶 `?v=10` 嘅連結再開一次，或喺 Safari／Chrome 重新載入後再加入主畫面。
 
 ## 點樣用（列表）
 
@@ -46,13 +46,15 @@ python3 -m http.server 8080
 
 1. **#** 行號
 2. **日期**：空白行唔會預先填日期，要自己揀。撳欄位會開系統日期選擇器（iOS Safari 同 Android Chrome 都可用）。已儲存記錄會保留原來嘅日期。
-3. **屋邨**：撳欄位可用中文或英文搜尋（例如 Ching Ho、tin yiu、hoi tai，有冇寫 Estate／Court 都得）。名單有 75 個屋邨，清單會同時顯示官方中文名同英文名。記錄同匯出嘅「屋邨」欄仍然係中文官方名稱；Excel 另外有「屋邨英文」欄方便核對。
-4. **號碼**：撳欄位會喺下面彈出九宮格數字鍵盤，可用 T／AT／TG 前綴，再撳「清除／下一個／完成」。
+3. **屋邨**：撳欄位可用中文、英文或屋邨代碼搜尋（例如 Ching Ho、tin yiu、hoi tai、SWA，有冇寫 Estate／Court 都得）。名單有 76 個屋邨（包括晉昇工廠大廈），清單會同時顯示官方中文名、英文名同代碼。空白行唔會自動填上一個屋邨，要每行自己揀。記錄同匯出嘅「屋邨」欄仍然係中文官方名稱；Excel 另外有「屋邨英文」欄方便核對。
+4. **號碼**：撳欄位會喺下面彈出九宮格數字鍵盤，再撳「清除／下一個／完成」。如果該行已揀屋邨，號碼開頭會跟屋邨代碼，例如新圍苑係 **SWA-T**；前綴掣會顯示 SWA-T／SWA-AT／SWA-TG。未揀屋邨時仍用 T／AT／TG。揀或改屋邨時：空白號碼變成 {代碼}-T；T12、AT3 會加上代碼；已有代碼嘅會換成新代碼並保留後面。⌫ 唔會刪走代碼前綴，「清空」會返去 {代碼}-T。舊記錄唔會喺載入時改號碼，要等下次改該行屋邨或號碼先跟代碼。匯入／匯出 Excel 會保留 SWA-T 呢類號碼。
 5. **樹種**（可選）：欄位係文字格，可直接輸入或用 **Apple Pencil 手寫**（請喺設定開啟 Scribble／隨手寫）。輸入途中會顯示中文／學名建議（例如 細葉榕、Ficus）；對到名單會存中文常用名，名單冇嘅會照你寫嘅字存。亦可撳「清單」瀏覽全部樹種。唔會預先填；唔填都可以儲存同匯出。名單來自 Field Tree Schedule 嘅香港 TMO 清單（187 個學名）。
 6. **Defect**：撳欄位打開快捷鍵九宮格式 3 欄方格（可多選），亦可以搜尋完整清單或輸入自訂內容。多項用逗號加空格（`, `）連接。
 7. **Recommendation**：最後一欄。撳欄位打開方格清單，可同時勾選多項，選中內容會顯示喺格內。
 
-連續輸入時，會記住上次揀嘅屋邨並填入下一行空白格；日期唔會自動帶入，要每行自己揀。
+屋邨同日期都唔會自動帶入下一行，要每行自己揀。
+
+**排序**：撳欄位標題「日期」、「屋邨」、「號碼」或「樹種」可排序。第一次撳係由細到大（▲），再撳一次係由大到細（▼），第三次撳返原本次序；排序時上面亦會出現「原本次序」掣。排序會排晒所有頁嘅記錄，空白行留喺最底；號碼用自然排序（SWA-T2 排喺 SWA-T10 之前，並先按代碼分組）；冇日期嘅排後面。排序選擇會記住，但唔會改記錄本身。
 
 若同一日期、同一屋邨、同一號碼已有另一行，會提示你。刪除一行或清除全部前會再確認。
 
@@ -92,7 +94,7 @@ Crown cleaning、Crown reduction、Crown thinning、Crown raising、Staking、Ca
 
 ## 改版紀錄
 
-標題旁邊嘅「v9 改版」可以打開應用程式入面嘅改版說明。呢個係 version 9 改版。
+標題旁邊嘅「v10 改版」可以打開應用程式入面嘅改版說明。呢個係 version 10 改版。
 
 - **v1**：初版離線記錄（屋邨、日期、樹號碼、defect），可匯出 Excel，Android / iPad 可加入主畫面離線用。
 - **v2**：改成列表，一頁 10 棵；欄位：日期、屋邨、號碼、Defect、Recommendation；號碼用九宮格；Defect 快捷鍵（dead branch, broken branch, hanger, leaning, BRRD, sparse foliage, dead tree, imbalanced crown, overgrown, Root plate movement, dead fronds）；Recommendation 選項。
@@ -103,3 +105,4 @@ Crown cleaning、Crown reduction、Crown thinning、Crown raising、Staking、Ca
 - **v7**：加入可選樹種欄；可喺清單揀或搜尋中文／學名，名單冇嘅都可以手寫。
 - **v8**：可以匯入 Excel：預設會加入新記錄，同一日期＋屋邨＋號碼會更新；取代全部要再確認。樹種欄可直接輸入，iPad 亦可用 Apple Pencil 手寫。
 - **v9**：每頁棵數可選 10、50、70 或 100 棵，選擇會記住。
+- **v10**：樹木號碼開頭跟屋邨代碼（例如新圍苑 SWA-T；AT／TG 變成 SWA-AT／SWA-TG）；加入晉昇工廠大廈，可用代碼搜尋屋邨；空白行唔再自動填上一個屋邨；撳欄位標題可按日期、屋邨、號碼、樹種排序。
