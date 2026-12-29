@@ -6,7 +6,7 @@
 
 建議用 HTTPS 網站（GitHub Pages）：
 
-[https://davychan188.github.io/ha-monthly-audit/?v=10](https://davychan188.github.io/ha-monthly-audit/?v=10)
+[https://davychan188.github.io/ha-monthly-audit/?v=11](https://davychan188.github.io/ha-monthly-audit/?v=11)
 
 本地測試可喺呢個資料夾執行：
 
@@ -14,7 +14,7 @@
 python3 -m http.server 8080
 ```
 
-然後用 Chrome 或 Safari 打開 `http://本機或伺服器位址:8080/?v=10`。Service Worker 同「加入主畫面」喺 `file://` 唔會生效。
+然後用 Chrome 或 Safari 打開 `http://本機或伺服器位址:8080/?v=11`。Service Worker 同「加入主畫面」喺 `file://` 唔會生效。
 
 ## 加入主畫面
 
@@ -36,7 +36,7 @@ python3 -m http.server 8080
 
 若要用 Apple Pencil 喺欄位手寫，請喺「設定 > Apple Pencil」開啟 **Scribble（隨手寫）**。
 
-畫面標題旁邊會顯示目前版本（例如「v10 改版」）。撳呢個標記可打開改版說明，睇每個版本改咗咩。如果主畫面開住嘅仍係舊版，請用帶 `?v=10` 嘅連結再開一次，或喺 Safari／Chrome 重新載入後再加入主畫面。
+畫面標題旁邊會顯示目前版本（例如「v11 改版」）。撳呢個標記可打開改版說明，睇每個版本改咗咩。如果主畫面開住嘅仍係舊版，請用帶 `?v=11` 嘅連結再開一次，或喺 Safari／Chrome 重新載入後再加入主畫面。
 
 ## 點樣用（列表）
 
@@ -94,7 +94,7 @@ Crown cleaning、Crown reduction、Crown thinning、Crown raising、Staking、Ca
 
 ## 改版紀錄
 
-標題旁邊嘅「v10 改版」可以打開應用程式入面嘅改版說明。呢個係 version 10 改版。
+標題旁邊嘅「v11 改版」可以打開應用程式入面嘅改版說明。呢個係 version 11 改版。
 
 - **v1**：初版離線記錄（屋邨、日期、樹號碼、defect），可匯出 Excel，Android / iPad 可加入主畫面離線用。
 - **v2**：改成列表，一頁 10 棵；欄位：日期、屋邨、號碼、Defect、Recommendation；號碼用九宮格；Defect 快捷鍵（dead branch, broken branch, hanger, leaning, BRRD, sparse foliage, dead tree, imbalanced crown, overgrown, Root plate movement, dead fronds）；Recommendation 選項。
@@ -106,3 +106,4 @@ Crown cleaning、Crown reduction、Crown thinning、Crown raising、Staking、Ca
 - **v8**：可以匯入 Excel：預設會加入新記錄，同一日期＋屋邨＋號碼會更新；取代全部要再確認。樹種欄可直接輸入，iPad 亦可用 Apple Pencil 手寫。
 - **v9**：每頁棵數可選 10、50、70 或 100 棵，選擇會記住。
 - **v10**：樹木號碼開頭跟屋邨代碼（例如新圍苑 SWA-T；AT／TG 變成 SWA-AT／SWA-TG）；加入晉昇工廠大廈，可用代碼搜尋屋邨；空白行唔再自動填上一個屋邨；撳欄位標題可按日期、屋邨、號碼、樹種排序。
+- **v11**：揀選屋邨時，視窗頂部會顯示「上一個屋邨」快捷鍵，撳一下即可用於目前呢行（包括名單以外嘅屋邨），樹號碼會跟返該屋邨代碼；會記住呢個選擇，空白行唔會自動填入。

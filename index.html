@@ -13,13 +13,13 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=10">
+  <link rel="stylesheet" href="./styles.css?v=11">
   <title>HA Monthly Audit</title>
 </head>
 <body>
   <header class="app">
     <div>
-      <h1>HA Monthly Audit <button type="button" class="ver" id="appVerMark" aria-label="打開版本改版說明">v10 改版</button></h1>
+      <h1>HA Monthly Audit <button type="button" class="ver" id="appVerMark" aria-label="打開版本改版說明">v11 改版</button></h1>
       <p class="sub">離線記錄 · 每頁可選 10／50／70／100 棵 · 號碼用九宮格 · Defect／Recommendation 可多選</p>
     </div>
     <div class="meta">
@@ -105,6 +105,9 @@
     <div class="dlg-head">
       <h3 id="estateDlgTitle">揀選屋邨</h3>
       <button type="button" class="secondary" id="estateDlgClose">關閉</button>
+    </div>
+    <div id="estateRecent" class="estate-recent" hidden>
+      <button type="button" id="estateRecentBtn"></button>
     </div>
     <div class="dlg-body">
       <label class="sr-only" for="estateSearch">搜尋屋邨</label>
@@ -210,7 +213,7 @@
       <button type="button" class="secondary" id="changelogClose">關閉</button>
     </div>
     <div class="dlg-body">
-      <p class="changelog-current" id="changelogCurrent">呢個係 version 10 改版</p>
+      <p class="changelog-current" id="changelogCurrent">呢個係 version 11 改版</p>
       <ol class="changelog-list" id="changelogList"></ol>
     </div>
   </dialog>
@@ -244,10 +247,10 @@
   <input id="importFile" type="file" accept=".xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./vendor/xlsx.full.min.js?v=10"></script>
-  <script src="./estates.js?v=10"></script>
-  <script src="./species.js?v=10"></script>
-  <script src="./defects.js?v=10"></script>
-  <script src="./app.js?v=10"></script>
+  <script src="./vendor/xlsx.full.min.js?v=11"></script>
+  <script src="./estates.js?v=11"></script>
+  <script src="./species.js?v=11"></script>
+  <script src="./defects.js?v=11"></script>
+  <script src="./app.js?v=11"></script>
 </body>
 </html>

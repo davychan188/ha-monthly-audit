@@ -8,9 +8,10 @@
   var DB_VERSION = 1;
   var STORE = "records";
   var PREFS_KEY = "ha-monthly-audit-prefs";
-  var APP_VER = "10";
+  var APP_VER = "11";
 
   var CHANGELOG = [
+    { ver: "11", text: "揀選屋邨時，視窗頂部會顯示「上一個屋邨」快捷鍵，撳一下即可用於目前呢行（包括名單以外嘅屋邨），樹號碼會跟返該屋邨代碼；會記住呢個選擇，空白行唔會自動填入。" },
     { ver: "10", text: "樹木號碼開頭跟屋邨代碼（例如新圍苑 SWA-T；AT／TG 變成 SWA-AT／SWA-TG）；加入晉昇工廠大廈，可用代碼搜尋屋邨；空白行唔再自動填上一個屋邨；撳欄位標題可按日期、屋邨、號碼、樹種排序。" },
     { ver: "9", text: "每頁棵數可選 10、50、70 或 100 棵，選擇會記住。" },
     { ver: "8", text: "可以匯入 Excel：預設會加入新記錄，同一日期＋屋邨＋號碼會更新；取代全部要再確認。樹種欄可直接輸入，iPad 亦可用 Apple Pencil 手寫。" },
@@ -1002,12 +1003,98 @@
   }
 
   /* ---- Estate picker ---- */
+  /* v11：「上一個屋邨」只係揀選視窗入面嘅快捷鍵，撳咗先會填入目前呢行。 */
+  var recentEstateMemory = "";
+  var recentEstateUnsaved = false;
+  var estateFocusTimer = 0;
+
+  function getRecentEstate() {
+    if (recentEstateUnsaved) return recentEstateMemory;
+    var v = loadPrefs().recentEstateShortcut;
+    return typeof v === "string" ? v : "";
+  }
+
+  function chooseEstate(current, name) {
+    if (current) {
+      recentEstateMemory = name;
+      try {
+        var p = loadPrefs();
+        p.recentEstateShortcut = name;
+        localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+        recentEstateUnsaved = false;
+      } catch (e) {
+        recentEstateUnsaved = true;
+      }
+      setRowEstate(current, name);
+    }
+    closeDlg($("estateDlg"));
+  }
+
+  function renderRecentEstate() {
+    var box = $("estateRecent");
+    var btn = $("estateRecentBtn");
+    var name = getRecentEstate();
+    box.hidden = !name;
+    btn.textContent = "";
+    btn.className = "";
+    btn.removeAttribute("aria-pressed");
+    if (!name) return;
+    var e = estateMeta(name);
+    var current = rowById(state.estateTargetId);
+    var selected = !!(current && current.estate === name);
+
+    var names = document.createElement("span");
+    names.className = "estate-recent-names";
+    var top = document.createElement("span");
+    top.className = "estate-recent-top";
+    var label = document.createElement("span");
+    label.className = "estate-recent-label";
+    label.textContent = "上一個屋邨";
+    top.appendChild(label);
+    var zh = document.createElement("span");
+    zh.className = "estate-recent-name";
+    zh.textContent = e.name || name;
+    top.appendChild(zh);
+    names.appendChild(top);
+    var detail = (e.english || "") + (e.code ? (e.english ? " · " : "") + e.code : "");
+    if (!e.english && !e.code) detail = "名單以外";
+    if (detail) {
+      var en = document.createElement("span");
+      en.className = "estate-recent-en";
+      en.textContent = detail;
+      names.appendChild(en);
+    }
+    btn.appendChild(names);
+    var action = document.createElement("span");
+    action.className = "estate-recent-action";
+    action.textContent = selected ? "✓ 目前已選" : "使用";
+    btn.appendChild(action);
+    if (selected) btn.className = "on";
+    btn.setAttribute("aria-pressed", selected ? "true" : "false");
+  }
+
+  function isTouchScreen() {
+    try {
+      return !!((window.matchMedia && window.matchMedia("(any-pointer: coarse)").matches) ||
+        (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) ||
+        (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent)));
+    } catch (e) { return false; }
+  }
+
   function openEstatePicker(rowId) {
     state.estateTargetId = rowId;
     $("estateSearch").value = "";
     renderEstateList();
     openDlg($("estateDlg"));
-    setTimeout(function () { $("estateSearch").focus(); }, 50);
+    $("estateDlg").scrollTop = 0;
+    clearTimeout(estateFocusTimer);
+    estateFocusTimer = setTimeout(function () {
+      if (!$("estateDlg").open) return;
+      /* 有快捷鍵時，觸控裝置唔自動彈出鍵盤，方便直接撳「上一個屋邨」。 */
+      if (getRecentEstate() && isTouchScreen()) return;
+      try { $("estateSearch").focus({ preventScroll: true }); }
+      catch (e) { $("estateSearch").focus(); }
+    }, 50);
   }
 
   function setRowEstate(row, name) {
@@ -1027,6 +1114,7 @@
     list.textContent = "";
     var n = 0;
     var current = rowById(state.estateTargetId);
+    renderRecentEstate();
     ESTATES.forEach(function (e) {
       if (typedQ && !estateMatchesQuery(e, typedQ)) return;
       n += 1;
@@ -1048,8 +1136,7 @@
       }
       b.appendChild(names);
       b.addEventListener("click", function () {
-        if (current) setRowEstate(current, e.name);
-        closeDlg($("estateDlg"));
+        chooseEstate(current, e.name);
       });
       li.appendChild(b);
       list.appendChild(li);
@@ -1061,8 +1148,7 @@
       b2.type = "button";
       b2.textContent = "使用「" + typed + "」（名單以外）";
       b2.addEventListener("click", function () {
-        if (current) setRowEstate(current, typed);
-        closeDlg($("estateDlg"));
+        chooseEstate(current, typed);
       });
       li2.appendChild(b2);
       list.appendChild(li2);
@@ -2129,6 +2215,10 @@
 
     $("estateDlgClose").addEventListener("click", function () { closeDlg($("estateDlg")); });
     $("estateSearch").addEventListener("input", renderEstateList);
+    $("estateRecentBtn").addEventListener("click", function () {
+      var name = getRecentEstate();
+      if (name) chooseEstate(rowById(state.estateTargetId), name);
+    });
 
     window.addEventListener("resize", function () {
       var pop = $("speciesSuggestPop");

@@ -789,3 +789,72 @@ table.sheet th .sort-ind { font-size: 11px; opacity: .85; margin-left: 2px; }
 .sort-bar button { min-height: 36px; padding: 4px 12px; }
 .prefixes button { min-width: 72px; font-size: 15px; }
 table.sheet col.c-tree { width: 104px; }
+
+/* v11 previous estate shortcut */
+#estateDlg[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#estateDlg > .dlg-head, #estateDlg > .estate-recent { flex: none; }
+#estateDlg > .dlg-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.estate-recent { padding: 10px 12px 0; background: #fff; }
+.estate-recent[hidden] { display: none !important; }
+#estateRecentBtn {
+  width: 100%;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  background: var(--green-soft);
+  color: var(--ink);
+  border: 2px solid var(--green);
+  border-radius: var(--radius);
+}
+#estateRecentBtn.on { background: #d4eadc; }
+#estateRecentBtn:focus-visible {
+  outline: 3px solid #d98c00;
+  outline-offset: 2px;
+}
+.estate-recent-names {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.estate-recent-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.estate-recent-label {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--green);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.estate-recent-name { font-size: 19px; font-weight: 700; }
+.estate-recent-en { font-size: 14px; font-weight: 500; color: #3e4d44; }
+.estate-recent-action {
+  flex: none;
+  font-size: 15px;
+  color: var(--green-dark);
+  white-space: nowrap;
+}
+@media (min-width: 700px) {
+  .estate-recent { background: transparent; }
+}
