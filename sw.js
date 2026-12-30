@@ -1,4 +1,4 @@
-const CACHE = "ha-monthly-audit-v11";
+const CACHE = "ha-monthly-audit-v12";
 const ASSETS = [
   "./",
   "./index.html",

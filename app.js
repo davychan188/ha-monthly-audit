@@ -8,9 +8,10 @@
   var DB_VERSION = 1;
   var STORE = "records";
   var PREFS_KEY = "ha-monthly-audit-prefs";
-  var APP_VER = "11";
+  var APP_VER = "12";
 
   var CHANGELOG = [
+    { ver: "12", text: "加入 Remarks 欄，可直接輸入，搜尋、匯出同匯入 Excel 都會包括。「匯入 Excel」可讀 TY／TNS 工作簿：TY、TNS 工作表只匯入 Source of Referral 係 AS 嘅屋邨同樹號碼；「TY_TPC & Non-TPC1」、「TNS_TPC & Non-TPC」工作表匯入邨名、Tree No.，並將 TPC／Non-TPC 寫入 Remarks。同一屋邨同一號碼會合併成一行，日期留空。" },
     { ver: "11", text: "揀選屋邨時，視窗頂部會顯示「上一個屋邨」快捷鍵，撳一下即可用於目前呢行（包括名單以外嘅屋邨），樹號碼會跟返該屋邨代碼；會記住呢個選擇，空白行唔會自動填入。" },
     { ver: "10", text: "樹木號碼開頭跟屋邨代碼（例如新圍苑 SWA-T；AT／TG 變成 SWA-AT／SWA-TG）；加入晉昇工廠大廈，可用代碼搜尋屋邨；空白行唔再自動填上一個屋邨；撳欄位標題可按日期、屋邨、號碼、樹種排序。" },
     { ver: "9", text: "每頁棵數可選 10、50、70 或 100 棵，選擇會記住。" },
@@ -436,6 +437,7 @@
       species: "",
       defect: "",
       recommendation: "",
+      remarks: "",
       createdAt: "",
       updatedAt: "",
       persisted: false
@@ -443,7 +445,7 @@
   }
 
   function isFilled(row) {
-    return !!(norm(row.treeNo) || norm(row.defect) || norm(row.recommendation));
+    return !!(norm(row.treeNo) || norm(row.defect) || norm(row.recommendation) || norm(row.remarks));
   }
 
   function toPersistable(row) {
@@ -456,6 +458,7 @@
       species: resolveSpeciesStored(row.species),
       defect: norm(row.defect),
       recommendation: norm(row.recommendation),
+      remarks: norm(row.remarks),
       seq: row.seq || 0,
       createdAt: row.createdAt || now,
       updatedAt: now
@@ -472,6 +475,7 @@
       species: rec.species || "",
       defect: rec.defect || "",
       recommendation: rec.recommendation || "",
+      remarks: rec.remarks || "",
       createdAt: rec.createdAt || "",
       updatedAt: rec.updatedAt || "",
       persisted: true
@@ -481,7 +485,7 @@
   /* v10：唔再預設屋邨。空白行嘅屋邨保持空白，直到用家自己揀。 */
 
   function isPaddingRow(row) {
-    return !isFilled(row) && !norm(row.date) && !norm(row.species) && !row.persisted;
+    return !isFilled(row) && !norm(row.date) && !norm(row.species) && !norm(row.remarks) && !row.persisted;
   }
 
   function padToPageMultiple(trimTrailing) {
@@ -538,9 +542,9 @@
     for (var i = 0; i < state.rows.length; i++) {
       var r = state.rows[i];
       if (!q) { idxs.push(i); continue; }
-      if (!isFilled(r) && !norm(r.estate) && !norm(r.date) && !norm(r.species)) continue;
+      if (!isFilled(r) && !norm(r.estate) && !norm(r.date) && !norm(r.species) && !norm(r.remarks)) continue;
       var meta = { name: r.estate, english: englishOf(r.estate) };
-      var blob = [r.date, r.treeNo, r.species, speciesSciOf(r.species), r.defect, r.recommendation].join(" ").toLowerCase();
+      var blob = [r.date, r.treeNo, r.species, speciesSciOf(r.species), r.defect, r.recommendation, r.remarks].join(" ").toLowerCase();
       var nq = normSpeciesSearch(state.query);
       var hay = normSpeciesSearch(blob);
       if (blob.indexOf(q) !== -1 || (nq && hay.indexOf(nq) !== -1) || estateMatchesQuery(meta, state.query)) idxs.push(i);
@@ -918,6 +922,35 @@
       openRecPicker(row.id);
     }));
     tr.appendChild(tdRec);
+
+    var tdRem = document.createElement("td");
+    tdRem.className = "remarks-cell";
+    var rem = document.createElement("input");
+    rem.type = "text";
+    rem.inputMode = "text";
+    rem.autocomplete = "off";
+    rem.spellcheck = false;
+    rem.lang = "zh-HK";
+    rem.setAttribute("aria-label", "Remarks");
+    rem.setAttribute("enterkeyhint", "done");
+    rem.placeholder = "Remarks";
+    rem.value = row.remarks || "";
+    rem.addEventListener("focus", function () {
+      hideKeypad();
+      setActive(tr);
+    });
+    rem.addEventListener("input", function () {
+      row.remarks = rem.value;
+      scheduleSave(row);
+    });
+    rem.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        rem.blur();
+      }
+    });
+    tdRem.appendChild(rem);
+    tr.appendChild(tdRem);
 
     var tdAct = document.createElement("td");
     tdAct.className = "act";
@@ -1681,6 +1714,7 @@
       row.species = "";
       row.defect = "";
       row.recommendation = "";
+      row.remarks = "";
       render();
       return;
     }
@@ -1698,6 +1732,7 @@
     row.species = "";
     row.defect = "";
     row.recommendation = "";
+    row.remarks = "";
     row.createdAt = "";
     row.updatedAt = "";
     row.persisted = false;
@@ -1716,16 +1751,17 @@
         "樹種": r.species || "",
         "Defect": r.defect,
         "Recommendation": r.recommendation || "",
+        "Remarks": r.remarks || "",
         "建立時間": formatDateTimeHK(r.createdAt),
         "更新時間": formatDateTimeHK(r.updatedAt)
       };
     });
     if (!rows.length) {
-      rows = [{ "日期": "", "屋邨": "", "屋邨英文": "", "號碼": "", "樹種": "", "Defect": "", "Recommendation": "", "建立時間": "", "更新時間": "" }];
+      rows = [{ "日期": "", "屋邨": "", "屋邨英文": "", "號碼": "", "樹種": "", "Defect": "", "Recommendation": "", "Remarks": "", "建立時間": "", "更新時間": "" }];
     }
     var ws = XLSX.utils.json_to_sheet(rows);
     ws["!cols"] = [
-      { wch: 12 }, { wch: 16 }, { wch: 22 }, { wch: 12 }, { wch: 16 }, { wch: 40 }, { wch: 36 },
+      { wch: 12 }, { wch: 16 }, { wch: 22 }, { wch: 12 }, { wch: 16 }, { wch: 40 }, { wch: 36 }, { wch: 16 },
       { wch: 20 }, { wch: 20 }
     ];
     var wb = XLSX.utils.book_new();
@@ -1754,7 +1790,8 @@
     treeNo: ["號碼", "樹號碼", "tree no", "tree no.", "tree number", "treeno", "tree id", "tree_id", "tree no"],
     species: ["樹種", "species", "species name", "scientific name", "中文名", "品種", "種名"],
     defect: ["defect", "defects", "缺陷"],
-    recommendation: ["recommendation", "recommendations", "rec", "建議"]
+    recommendation: ["recommendation", "recommendations", "rec", "建議"],
+    remarks: ["remarks", "remark", "備註", "備注"]
   };
 
   function headerIndexMap(headers) {
@@ -1772,7 +1809,8 @@
       treeNo: find(IMPORT_HEADERS.treeNo),
       species: find(IMPORT_HEADERS.species),
       defect: find(IMPORT_HEADERS.defect),
-      recommendation: find(IMPORT_HEADERS.recommendation)
+      recommendation: find(IMPORT_HEADERS.recommendation),
+      remarks: find(IMPORT_HEADERS.remarks)
     };
   }
 
@@ -1907,9 +1945,10 @@
       var species = idx.species >= 0 ? resolveSpeciesStored(cellText(r[idx.species])) : "";
       var defect = idx.defect >= 0 ? normalizeImportedList(cellText(r[idx.defect])) : "";
       var recommendation = idx.recommendation >= 0 ? normalizeImportedList(cellText(r[idx.recommendation])) : "";
-      var allBlank = !dateStr && !resolved.name && !treeNo && !species && !defect && !recommendation;
+      var remarks = idx.remarks >= 0 ? cellText(r[idx.remarks]) : "";
+      var allBlank = !dateStr && !resolved.name && !treeNo && !species && !defect && !recommendation && !remarks;
       if (allBlank) { result.skippedEmpty += 1; continue; }
-      if (!treeNo && !defect && !recommendation) { result.skippedUnfilled += 1; continue; }
+      if (!treeNo && !defect && !recommendation && !remarks) { result.skippedUnfilled += 1; continue; }
       if (resolved.name && !resolved.matched) {
         result.unmatchedEstates[resolved.name] = (result.unmatchedEstates[resolved.name] || 0) + 1;
       }
@@ -1919,20 +1958,216 @@
         treeNo: treeNo,
         species: species,
         defect: defect,
-        recommendation: recommendation
+        recommendation: recommendation,
+        remarks: remarks,
+        hasRemarks: idx.remarks >= 0
       });
     }
     return result;
   }
 
-  function readWorkbookTable(buffer) {
+  /* ---- v12：TY／TNS 工作簿 ----
+   * TY、TNS：只取 Source of Referral 係 AS 嘅行（屋邨 + Tree ID）。
+   * 「TY_TPC & Non-TPC1」、「TNS_TPC & Non-TPC」：屋邨 + Tree No.，TPC／Non-TPC 寫入 Remarks。
+   * 分開嘅 TY_TPC、TY_Non-TPC、TNS_TPC、TNS_Non-TPC 同 Estate 工作表唔讀。
+   * 同一屋邨＋同一號碼合併成一行；日期一律留空；號碼照原文（保留零、A、LL、FH）。
+   */
+  var TYTNS_REFERRAL_SHEETS = ["TY", "TNS"];
+  var TYTNS_TPC_SHEETS = ["TY_TPC & Non-TPC1", "TNS_TPC & Non-TPC"];
+
+  function sheetNameKey(n) { return String(n || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+
+  function findSheetName(wb, want) {
+    var k = sheetNameKey(want);
+    var names = wb.SheetNames || [];
+    for (var i = 0; i < names.length; i++) if (sheetNameKey(names[i]) === k) return names[i];
+    return "";
+  }
+
+  function sheetTable(wb, name) {
+    return XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: "" });
+  }
+
+  function isTyTnsWorkbook(wb) {
+    var refs = TYTNS_REFERRAL_SHEETS.filter(function (n) { return !!findSheetName(wb, n); });
+    if (!refs.length) return false;
+    var hasTpc = TYTNS_TPC_SHEETS.some(function (n) { return !!findSheetName(wb, n); });
+    var hasSource = refs.some(function (n) {
+      var t = sheetTable(wb, findSheetName(wb, n));
+      for (var i = 0; i < Math.min(t.length, 15); i++) {
+        if ((t[i] || []).some(function (c) { return normHeader(c) === "source of referral"; })) return true;
+      }
+      return false;
+    });
+    return hasSource || hasTpc;
+  }
+
+  function tpcLabel(v) {
+    if (typeof v !== "string") return "";
+    var c = v.replace(/[\s\-_‐-―]/g, "").toUpperCase();
+    if (c === "TPC") return "TPC";
+    if (c === "NONTPC") return "Non-TPC";
+    return "";
+  }
+
+  function treeKeyText(v) { return norm(v).replace(/\s+/g, " ").toUpperCase(); }
+
+  function parseTyTnsWorkbook(wb) {
+    var result = {
+      kind: "tytns",
+      rows: [],
+      asRows: 0,
+      asEmpty: 0,
+      skippedNotAs: 0,
+      tpcRows: 0,
+      tpcNoLabel: 0,
+      merged: 0,
+      missingSheets: [],
+      unmatchedEstates: {},
+      skippedEmpty: 0,
+      skippedUnfilled: 0,
+      unparsedDates: 0,
+      hasHeaders: true
+    };
+    var byKey = {};
+    function add(estateRaw, treeRaw, remarks) {
+      var resolved = resolveImportedEstate(estateRaw);
+      var treeNo = norm(treeRaw);
+      if (!resolved.name && !treeNo) return false;
+      var key = resolved.name.toLowerCase() + "|" + treeKeyText(treeNo);
+      var rec = byKey[key];
+      if (rec) {
+        result.merged += 1;
+        if (remarks) {
+          if (rec.remarks && rec.remarks !== remarks) rec.remarks = rec.remarks + ", " + remarks;
+          else rec.remarks = remarks;
+        }
+        if (!rec.treeNo && treeNo) rec.treeNo = treeNo;
+        return true;
+      }
+      if (resolved.name && !resolved.matched) {
+        result.unmatchedEstates[resolved.name] = (result.unmatchedEstates[resolved.name] || 0) + 1;
+      }
+      rec = {
+        date: "",
+        estate: resolved.name,
+        treeNo: treeNo,
+        species: "",
+        defect: "",
+        recommendation: "",
+        remarks: remarks || "",
+        tytns: true
+      };
+      byKey[key] = rec;
+      result.rows.push(rec);
+      return true;
+    }
+
+    TYTNS_REFERRAL_SHEETS.forEach(function (want) {
+      var name = findSheetName(wb, want);
+      if (!name) { result.missingSheets.push(want); return; }
+      var t = sheetTable(wb, name);
+      var headerAt = -1, cols = null;
+      for (var i = 0; i < Math.min(t.length, 15) && headerAt < 0; i++) {
+        var hs = (t[i] || []).map(normHeader);
+        var si = hs.indexOf("source of referral");
+        if (si < 0) continue;
+        headerAt = i;
+        cols = { source: si, estate: hs.indexOf("estate"), tree: -1 };
+        for (var j = 0; j < hs.length; j++) {
+          if (hs[j] === "tree id" || hs[j] === "tree no" || hs[j] === "tree no." || hs[j] === "tree number") { cols.tree = j; break; }
+        }
+      }
+      if (headerAt < 0) { result.missingSheets.push(want + "（冇 Source of Referral 標題）"); return; }
+      for (var r = headerAt + 1; r < t.length; r++) {
+        var row = t[r] || [];
+        var src = cellText(row[cols.source]);
+        var est = cols.estate >= 0 ? cellText(row[cols.estate]) : "";
+        var tree = cols.tree >= 0 ? cellText(row[cols.tree]) : "";
+        if (src.toUpperCase() === "AS") {
+          result.asRows += 1;
+          if (!add(est, tree, "")) result.asEmpty += 1;
+        } else if (est || tree) {
+          result.skippedNotAs += 1;
+        }
+      }
+    });
+
+    TYTNS_TPC_SHEETS.forEach(function (want) {
+      var name = findSheetName(wb, want);
+      if (!name) { result.missingSheets.push(want); return; }
+      var t = sheetTable(wb, name);
+      var cols = { tpc: -1, estate: -1, tree: -1 };
+      var headerAt = -1;
+      for (var i = 0; i < Math.min(t.length, 15); i++) {
+        var hs = (t[i] || []).map(normHeader);
+        var ei = -1, ti = -1, pi = -1;
+        for (var j = 0; j < hs.length; j++) {
+          var h = hs[j];
+          if (ei < 0 && (h === "estate project" || h === "estate" || h === "estate name" || h === "project")) ei = j;
+          if (ti < 0 && (h === "tree no" || h === "tree no." || h === "tree number" || h === "tree id")) ti = j;
+          if (pi < 0 && /^tpc\s*non\s*tpc$/.test(h)) pi = j;
+        }
+        if (ei >= 0 && ti >= 0) {
+          headerAt = i;
+          cols.estate = ei;
+          cols.tree = ti;
+          cols.tpc = pi >= 0 ? pi : 1;
+          break;
+        }
+      }
+      if (headerAt < 0) {
+        /* 冇標題：按已知位置，B = TPC/Non TPC，D = 邨名，E = Tree No. */
+        cols = { tpc: 1, estate: 3, tree: 4 };
+      }
+      for (var r = headerAt + 1; r < t.length; r++) {
+        var row = t[r] || [];
+        var label = tpcLabel(row[cols.tpc]);
+        var est = cellText(row[cols.estate]);
+        var tree = cellText(row[cols.tree]);
+        if (!est && !tree) continue;
+        if (/^estate/i.test(est) || /^tree/i.test(tree)) continue;
+        if (!label && !tree) continue;
+        result.tpcRows += 1;
+        if (!label) result.tpcNoLabel += 1;
+        add(est, tree, label);
+      }
+    });
+    return result;
+  }
+
+  function readWorkbook(buffer) {
     if (typeof XLSX === "undefined") throw new Error("Excel 元件未能載入");
     var wb = XLSX.read(buffer, { type: "array", cellDates: true });
     if (!wb.SheetNames || !wb.SheetNames.length) throw new Error("檔案裏面未見到工作表");
+    return wb;
+  }
+
+  function readWorkbookTable(buffer) {
+    var wb = readWorkbook(buffer);
     var name = wb.SheetNames.indexOf("記錄") >= 0 ? "記錄" : wb.SheetNames[0];
     var ws = wb.Sheets[name];
     if (!ws) throw new Error("檔案裏面未見到工作表");
     return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
+  }
+
+  function estateTreeKey(rec) {
+    return norm(rec.estate).toLowerCase() + "|" + normTree(rec.treeNo);
+  }
+
+  /* TY／TNS 匯入冇日期：用屋邨＋號碼對返現有記錄（唔理日期），同一屋邨＋號碼有幾行就揀日期空白嗰行，否則揀最早嗰行。 */
+  function buildEstateTreeIndex(records) {
+    var idx = {};
+    records.forEach(function (r) {
+      if (!norm(r.treeNo) && !norm(r.estate)) return;
+      var k = estateTreeKey(r);
+      var cur = idx[k];
+      if (!cur) { idx[k] = r; return; }
+      var curBlank = !norm(cur.date), rBlank = !norm(r.date);
+      if (rBlank && !curBlank) idx[k] = r;
+      else if (rBlank === curBlank && (r.seq || 0) < (cur.seq || 0)) idx[k] = r;
+    });
+    return idx;
   }
 
   function existingFilledKeyMap() {
@@ -1946,11 +2181,13 @@
 
   function classifyImportRows(rows) {
     var map = existingFilledKeyMap();
+    var etIndex = buildEstateTreeIndex(state.rows.filter(isFilled));
     var seen = {};
     var toAdd = 0, toUpdate = 0;
     rows.forEach(function (src) {
       var key = recordKey(src);
-      if (map[key] || seen[key]) toUpdate += 1;
+      var hit = src.tytns ? (!!etIndex[estateTreeKey(src)] || !!seen[key]) : (!!map[key] || !!seen[key]);
+      if (hit) toUpdate += 1;
       else toAdd += 1;
       seen[key] = true;
     });
@@ -1958,6 +2195,7 @@
   }
 
   function formatImportSummary(parsed, cls) {
+    if (parsed.kind === "tytns") return formatTyTnsSummary(parsed, cls);
     var lines = [];
     var skipParts = [];
     if (parsed.skippedEmpty) skipParts.push(parsed.skippedEmpty + " 行完全空白");
@@ -1983,12 +2221,43 @@
     return lines.join("\n");
   }
 
+  function formatTyTnsSummary(parsed, cls) {
+    var lines = [];
+    lines.push("呢個係 TY／TNS 工作簿。");
+    lines.push("TY、TNS 工作表：讀到 Source of Referral 係 AS 嘅行 " + parsed.asRows + " 行" + (parsed.asEmpty ? "（其中 " + parsed.asEmpty + " 行冇屋邨同號碼，冇匯入）" : "") + "。");
+    lines.push("TPC & Non-TPC 合併工作表：讀到 " + parsed.tpcRows + " 行" + (parsed.tpcNoLabel ? "（其中 " + parsed.tpcNoLabel + " 行冇寫 TPC／Non-TPC，Remarks 留空）" : "") + "。");
+    lines.push("因為 Source of Referral 唔係 AS 而略過：" + parsed.skippedNotAs + " 行。");
+    lines.push("合併同一屋邨＋同一號碼之後，會匯入 " + parsed.rows.length + " 項記錄。日期留空。");
+    if (parsed.missingSheets.length) lines.push("搵唔到工作表：" + parsed.missingSheets.join("、") + "。");
+    lines.push("");
+    lines.push("「匯入（加入／更新）」會新增 " + cls.toAdd + " 項，更新 " + cls.toUpdate + " 項（同一屋邨＋號碼）。現有其他記錄會保留。");
+    lines.push("「取代全部記錄」會刪除而家所有記錄，再用呢個檔取代（要再確認）。");
+    var names = Object.keys(parsed.unmatchedEstates);
+    lines.push("");
+    if (names.length) {
+      var shown = names.slice(0, 8).map(function (n) {
+        return n + "（" + parsed.unmatchedEstates[n] + " 項）";
+      });
+      var more = names.length > 8 ? " 等 " + names.length + " 個" : "";
+      lines.push("未配對到名單嘅屋邨（會照原字存）：" + shown.join("、") + more + "。");
+    } else {
+      lines.push("所有屋邨都配對到名單。");
+    }
+    return lines.join("\n");
+  }
+
   async function handleExcelFile(file) {
     try {
       if (typeof XLSX === "undefined") { toast("Excel 元件未能載入"); return; }
       var buf = await file.arrayBuffer();
-      var table = readWorkbookTable(buf);
-      var parsed = parseExcelTable(table);
+      var wb = readWorkbook(buf);
+      var parsed;
+      if (isTyTnsWorkbook(wb)) {
+        parsed = parseTyTnsWorkbook(wb);
+      } else {
+        var sheetName = wb.SheetNames.indexOf("記錄") >= 0 ? "記錄" : wb.SheetNames[0];
+        parsed = parseExcelTable(sheetTable(wb, sheetName));
+      }
       if (!parsed.hasHeaders) {
         toast("檔案搵唔到可識別嘅欄位。請用本 app 匯出嘅 Excel，或包含「日期／屋邨／號碼」等標題。");
         return;
@@ -2016,6 +2285,7 @@
     existing.forEach(function (r) {
       byKey[recordKey(r)] = r;
     });
+    var etIndex = buildEstateTreeIndex(existing);
     var now = new Date().toISOString();
     var max = 0;
     existing.forEach(function (r) { if (r.seq > max) max = r.seq || 0; });
@@ -2024,20 +2294,38 @@
       var src = pending.rows[i];
       var key = recordKey(src);
       var rec;
-      if (byKey[key]) {
-        var old = byKey[key];
-        rec = {
-          id: old.id,
-          date: src.date,
-          estate: src.estate,
-          treeNo: src.treeNo,
-          species: src.species,
-          defect: src.defect,
-          recommendation: src.recommendation,
-          seq: old.seq || ++max,
-          createdAt: old.createdAt || now,
-          updatedAt: now
-        };
+      var old = src.tytns ? etIndex[estateTreeKey(src)] : byKey[key];
+      if (old) {
+        if (src.tytns) {
+          /* 只補屋邨、號碼同 Remarks；保留已填嘅日期、樹種、Defect、Recommendation。 */
+          rec = {
+            id: old.id,
+            date: old.date || "",
+            estate: src.estate || old.estate || "",
+            treeNo: src.treeNo || old.treeNo || "",
+            species: old.species || "",
+            defect: old.defect || "",
+            recommendation: old.recommendation || "",
+            remarks: src.remarks ? src.remarks : (old.remarks || ""),
+            seq: old.seq || ++max,
+            createdAt: old.createdAt || now,
+            updatedAt: now
+          };
+        } else {
+          rec = {
+            id: old.id,
+            date: src.date,
+            estate: src.estate,
+            treeNo: src.treeNo,
+            species: src.species,
+            defect: src.defect,
+            recommendation: src.recommendation,
+            remarks: src.hasRemarks ? (src.remarks || "") : (old.remarks || ""),
+            seq: old.seq || ++max,
+            createdAt: old.createdAt || now,
+            updatedAt: now
+          };
+        }
         updated += 1;
       } else {
         rec = {
@@ -2048,13 +2336,20 @@
           species: src.species,
           defect: src.defect,
           recommendation: src.recommendation,
+          remarks: src.remarks || "",
           seq: ++max,
           createdAt: now,
           updatedAt: now
         };
         added += 1;
       }
-      byKey[key] = rec;
+      byKey[recordKey(rec)] = rec;
+      if (src.tytns) {
+        var ek = estateTreeKey(rec);
+        if (!etIndex[ek] || etIndex[ek].id === rec.id) etIndex[ek] = rec;
+      } else {
+        etIndex[estateTreeKey(rec)] = rec;
+      }
       await putRecord(rec);
     }
     await loadRows();
@@ -2121,6 +2416,7 @@
         species: resolveSpeciesStored(src.species),
         defect: norm(src.defect),
         recommendation: norm(src.recommendation),
+        remarks: norm(src.remarks),
         seq: typeof src.seq === "number" ? src.seq : ++max,
         createdAt: src.createdAt || now,
         updatedAt: src.updatedAt || now
@@ -2134,8 +2430,8 @@
           rec.updatedAt = now;
         } else if (src.id && byId[src.id]) rec.id = src.id;
       }
-      if (!rec.date && !rec.estate && !rec.treeNo && !rec.defect && !rec.recommendation) continue;
-      if (!rec.treeNo && !rec.defect && !rec.recommendation) continue;
+      if (!rec.date && !rec.estate && !rec.treeNo && !rec.defect && !rec.recommendation && !rec.remarks) continue;
+      if (!rec.treeNo && !rec.defect && !rec.recommendation && !rec.remarks) continue;
       await putRecord(rec);
       n += 1;
     }

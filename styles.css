@@ -858,3 +858,17 @@ table.sheet col.c-tree { width: 104px; }
 @media (min-width: 700px) {
   .estate-recent { background: transparent; }
 }
+
+/* v12：Remarks 欄 */
+table.sheet col.c-remarks { width: 120px; }
+table.sheet { min-width: 1100px; }
+td.remarks-cell input {
+  width: 100%;
+  min-height: var(--tap, 44px);
+  font-size: 16px;
+  padding: 6px 8px;
+  border: 1px solid #c9d8cf;
+  border-radius: 8px;
+  background: #fff;
+  box-sizing: border-box;
+}

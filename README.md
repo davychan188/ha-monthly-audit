@@ -36,7 +36,7 @@ python3 -m http.server 8080
 
 若要用 Apple Pencil 喺欄位手寫，請喺「設定 > Apple Pencil」開啟 **Scribble（隨手寫）**。
 
-畫面標題旁邊會顯示目前版本（例如「v11 改版」）。撳呢個標記可打開改版說明，睇每個版本改咗咩。如果主畫面開住嘅仍係舊版，請用帶 `?v=11` 嘅連結再開一次，或喺 Safari／Chrome 重新載入後再加入主畫面。
+畫面標題旁邊會顯示目前版本（例如「v12 改版」）。撳呢個標記可打開改版說明，睇每個版本改咗咩。如果主畫面開住嘅仍係舊版，請用帶 `?v=12` 嘅連結再開一次，或喺 Safari／Chrome 重新載入後再加入主畫面。
 
 ## 點樣用（列表）
 
@@ -78,7 +78,7 @@ python3 -m http.server 8080
 
 Crown cleaning、Crown reduction、Crown thinning、Crown raising、Staking、Cabling、Cobra、Re-inspection within 6 months、Re-inspection within 3 months、Removal、Resis/tomo。
 
-上方工具列可搜尋任何欄位，再匯出或匯入 Excel。撳「匯出 Excel」會下載 `.xlsx`，欄位包括：日期、屋邨、屋邨英文、號碼、樹種、Defect、Recommendation、建立時間、更新時間。撳「匯入 Excel」可選 `.xlsx`（亦支援 `.xls`），會先顯示新增、更新同略過嘅摘要。預設「匯入（加入／更新）」會加入新記錄，並用同一日期＋屋邨＋號碼更新已有記錄；「取代全部記錄」要再確認，唔會默認清走現有資料。可匯入本 app 匯出嘅檔，亦接受常見英文欄位名（Date、Estate、Tree No.、Species 等）。空行，以及冇號碼、Defect 同 Recommendation 嘅行會略過。樹種同日期都可以留空。「更多」提供 JSON 備份／還原（合併或全部取代）。舊備份入面如有已刪除嘅檢查人員欄位會被忽略，唔會再顯示。
+上方工具列可搜尋任何欄位，再匯出或匯入 Excel。撳「匯出 Excel」會下載 `.xlsx`，欄位包括：日期、屋邨、屋邨英文、號碼、樹種、Defect、Recommendation、Remarks、建立時間、更新時間。撳「匯入 Excel」可選 `.xlsx`（亦支援 `.xls`），會先顯示新增、更新同略過嘅摘要。預設「匯入（加入／更新）」會加入新記錄，並用同一日期＋屋邨＋號碼更新已有記錄；「取代全部記錄」要再確認，唔會默認清走現有資料。可匯入本 app 匯出嘅檔，亦接受常見英文欄位名（Date、Estate、Tree No.、Species 等）。Remarks／備註欄亦會一併匯入。TY／TNS 工作簿（有 TY、TNS 工作表）會用另一套規則：TY、TNS 只匯入 Source of Referral 係 AS 嘅行，TPC & Non-TPC 合併工作表匯入邨名、Tree No. 同 TPC／Non-TPC（寫入 Remarks）；同一屋邨＋號碼會合併，再匯入時亦用屋邨＋號碼更新。空行，以及冇號碼、Defect 同 Recommendation 嘅行會略過。樹種同日期都可以留空。「更多」提供 JSON 備份／還原（合併或全部取代）。舊備份入面如有已刪除嘅檢查人員欄位會被忽略，唔會再顯示。
 
 ## 離線同資料安全
 
@@ -94,7 +94,7 @@ Crown cleaning、Crown reduction、Crown thinning、Crown raising、Staking、Ca
 
 ## 改版紀錄
 
-標題旁邊嘅「v11 改版」可以打開應用程式入面嘅改版說明。呢個係 version 11 改版。
+標題旁邊嘅「v12 改版」可以打開應用程式入面嘅改版說明。呢個係 version 12 改版。
 
 - **v1**：初版離線記錄（屋邨、日期、樹號碼、defect），可匯出 Excel，Android / iPad 可加入主畫面離線用。
 - **v2**：改成列表，一頁 10 棵；欄位：日期、屋邨、號碼、Defect、Recommendation；號碼用九宮格；Defect 快捷鍵（dead branch, broken branch, hanger, leaning, BRRD, sparse foliage, dead tree, imbalanced crown, overgrown, Root plate movement, dead fronds）；Recommendation 選項。
@@ -107,3 +107,4 @@ Crown cleaning、Crown reduction、Crown thinning、Crown raising、Staking、Ca
 - **v9**：每頁棵數可選 10、50、70 或 100 棵，選擇會記住。
 - **v10**：樹木號碼開頭跟屋邨代碼（例如新圍苑 SWA-T；AT／TG 變成 SWA-AT／SWA-TG）；加入晉昇工廠大廈，可用代碼搜尋屋邨；空白行唔再自動填上一個屋邨；撳欄位標題可按日期、屋邨、號碼、樹種排序。
 - **v11**：揀選屋邨時，視窗頂部會顯示「上一個屋邨」快捷鍵，撳一下即可用於目前呢行（包括名單以外嘅屋邨），樹號碼會跟返該屋邨代碼；會記住呢個選擇，空白行唔會自動填入。
+- **v12**：加入 Remarks 欄，可直接輸入，搜尋、匯出同匯入 Excel 都會包括。「匯入 Excel」可讀 TY／TNS 工作簿：TY、TNS 工作表只匯入 Source of Referral 係 AS 嘅屋邨同樹號碼；「TY_TPC & Non-TPC1」、「TNS_TPC & Non-TPC」工作表匯入邨名、Tree No.，並將 TPC／Non-TPC 寫入 Remarks。同一屋邨同一號碼會合併成一行，日期留空。
