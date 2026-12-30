@@ -13,13 +13,13 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=13">
+  <link rel="stylesheet" href="./styles.css?v=14">
   <title>HA Monthly Audit</title>
 </head>
 <body>
   <header class="app">
     <div>
-      <h1>HA Monthly Audit <button type="button" class="ver" id="appVerMark" aria-label="打開版本改版說明">v13 改版</button></h1>
+      <h1>HA Monthly Audit <button type="button" class="ver" id="appVerMark" aria-label="打開版本改版說明">v14 改版</button></h1>
       <p class="sub">離線記錄 · 每頁可選 10／50／70／100 棵 · 號碼用九宮格 · Defect／Recommendation 可多選</p>
     </div>
     <div class="meta">
@@ -33,6 +33,7 @@
       <button type="button" class="secondary" id="btnPrev">上一頁</button>
       <span id="pageLabel">第 1 / 1 頁</span>
       <button type="button" class="secondary" id="btnNext">下一頁</button>
+      <button type="button" class="secondary" id="btnLast" title="跳到目前列表的最後一頁">最新頁</button>
       <label class="page-size" for="pageSize">每頁
         <select id="pageSize" aria-label="每頁棵數">
           <option value="10">10 棵</option>
@@ -249,10 +250,10 @@
   <input id="importFile" type="file" accept=".xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./vendor/xlsx.full.min.js?v=13"></script>
-  <script src="./estates.js?v=13"></script>
-  <script src="./species.js?v=13"></script>
-  <script src="./defects.js?v=13"></script>
-  <script src="./app.js?v=13"></script>
+  <script src="./vendor/xlsx.full.min.js?v=14"></script>
+  <script src="./estates.js?v=14"></script>
+  <script src="./species.js?v=14"></script>
+  <script src="./defects.js?v=14"></script>
+  <script src="./app.js?v=14"></script>
 </body>
 </html>

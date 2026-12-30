@@ -160,7 +160,9 @@ header.app button.icon-btn {
   color: var(--green-dark);
   white-space: nowrap;
 }
-.pager button { min-height: 44px; }
+.pager { flex-wrap: wrap; max-width: 100%; }
+.pager button { min-height: 44px; min-width: 44px; }
+#btnLast { color: #fff; background: var(--green); border-color: var(--green); font-weight: 700; }
 
 .page-size {
   display: inline-flex;

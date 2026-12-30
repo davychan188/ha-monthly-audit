@@ -8,9 +8,10 @@
   var DB_VERSION = 1;
   var STORE = "records";
   var PREFS_KEY = "ha-monthly-audit-prefs";
-  var APP_VER = "13";
+  var APP_VER = "14";
 
   var CHANGELOG = [
+    { ver: "14", text: "分頁工具列加入「最新頁」掣，撳一下跳到目前列表（包括搜尋或排序結果）嘅最後一頁，唔會新增空白頁。每次打開仍然由第一頁開始。" },
     { ver: "13", text: "TY／TNS 匯入會帶埋日期：TY、TNS 工作表嘅 AS 行用 Date Received；「TY_TPC & Non-TPC1」、「TNS_TPC & Non-TPC」用 TPC/Non TPC 左邊側欄嘅日期，側欄有兩個日期就拆成兩行。Remarks 保留 TPC／Non-TPC，並加上 AS Reply 日期同 Approval date（#REF! 唔會寫入）。只有日期＋屋邨＋號碼都相同先合併；同一屋邨同一號碼但日期唔同會分開幾行。再匯入時，v12 匯入而日期空白嘅記錄會補上日期，唔會重複新增。" },
     { ver: "12", text: "加入 Remarks 欄，可直接輸入，搜尋、匯出同匯入 Excel 都會包括。「匯入 Excel」可讀 TY／TNS 工作簿：TY、TNS 工作表只匯入 Source of Referral 係 AS 嘅屋邨同樹號碼；「TY_TPC & Non-TPC1」、「TNS_TPC & Non-TPC」工作表匯入邨名、Tree No.，並將 TPC／Non-TPC 寫入 Remarks。同一屋邨同一號碼會合併成一行，日期留空。" },
     { ver: "11", text: "揀選屋邨時，視窗頂部會顯示「上一個屋邨」快捷鍵，撳一下即可用於目前呢行（包括名單以外嘅屋邨），樹號碼會跟返該屋邨代碼；會記住呢個選擇，空白行唔會自動填入。" },
@@ -1034,6 +1035,18 @@
     }
     state.page = Math.max(0, Math.min(pages - 1, state.page + delta));
     render();
+  }
+
+  /* v14：只跳到目前列表已有的最後一頁，不會新增空白行。 */
+  function goLastPage() {
+    hideKeypad();
+    hideSpeciesSuggest();
+    var last = pageCount() - 1;
+    if (state.page === last) return;
+    flushSaves();
+    state.page = last;
+    render();
+    window.scrollTo(0, 0);
   }
 
   /* ---- Estate picker ---- */
@@ -2604,6 +2617,7 @@
   function bind() {
     $("btnPrev").addEventListener("click", function () { goPage(-1); });
     $("btnNext").addEventListener("click", function () { goPage(1); });
+    $("btnLast").addEventListener("click", goLastPage);
     $("pageSize").addEventListener("change", function () { setPageSize($("pageSize").value); });
     document.querySelectorAll("table.sheet thead .sort-btn").forEach(function (b) {
       b.addEventListener("click", function () { cycleSort(b.getAttribute("data-sort")); });
