@@ -8,9 +8,10 @@
   var DB_VERSION = 1;
   var STORE = "records";
   var PREFS_KEY = "ha-monthly-audit-prefs";
-  var APP_VER = "14";
+  var APP_VER = "15";
 
   var CHANGELOG = [
+    { ver: "15", text: "工具列加入「顯示：全部／TY／TNS」，可只顯示 TY 或只顯示 TNS 屋邨嘅記錄，選擇會記住。分類按 TY／TNS 工作簿 Estate 表（天平邨屬 TNS）；晉昇工廠大廈、業旺邨未分區，只喺「全部」顯示。篩選只影響顯示，唔會刪除或更改記錄；搜尋、排序、分頁、「最新頁」同匯出 Excel 都跟篩選後嘅列表，JSON 備份仍然包括全部記錄。" },
     { ver: "14", text: "分頁工具列加入「最新頁」掣，撳一下跳到目前列表（包括搜尋或排序結果）嘅最後一頁，唔會新增空白頁。每次打開仍然由第一頁開始。" },
     { ver: "13", text: "TY／TNS 匯入會帶埋日期：TY、TNS 工作表嘅 AS 行用 Date Received；「TY_TPC & Non-TPC1」、「TNS_TPC & Non-TPC」用 TPC/Non TPC 左邊側欄嘅日期，側欄有兩個日期就拆成兩行。Remarks 保留 TPC／Non-TPC，並加上 AS Reply 日期同 Approval date（#REF! 唔會寫入）。只有日期＋屋邨＋號碼都相同先合併；同一屋邨同一號碼但日期唔同會分開幾行。再匯入時，v12 匯入而日期空白嘅記錄會補上日期，唔會重複新增。" },
     { ver: "12", text: "加入 Remarks 欄，可直接輸入，搜尋、匯出同匯入 Excel 都會包括。「匯入 Excel」可讀 TY／TNS 工作簿：TY、TNS 工作表只匯入 Source of Referral 係 AS 嘅屋邨同樹號碼；「TY_TPC & Non-TPC1」、「TNS_TPC & Non-TPC」工作表匯入邨名、Tree No.，並將 TPC／Non-TPC 寫入 Remarks。同一屋邨同一號碼會合併成一行，日期留空。" },
@@ -386,6 +387,7 @@
     confirmResolver: null,
     deferredInstall: null,
     sortKey: "",
+    region: "all",
     sortDir: "asc",
     saveTimer: 0
   };
@@ -538,11 +540,106 @@
     return m;
   }
 
+  /* ---- v15：TY／TNS 顯示篩選（只影響顯示，唔改記錄） ----
+   * 分區按 TY／TNS 工作簿 Estate 表：左欄 TY，右欄 TNS。天平邨喺右欄，屬 TNS。
+   * 晉昇工廠大廈、業旺邨唔喺 Estate 表，未分區：只喺「全部」顯示。 */
+  var REGION_TY = ["開泰工廠大廈", "蝴蝶邨", "菁田邨", "富泰邨", "建生邨", "良景邨", "龍逸邨", "安定邨", "寶田邨", "三聖邨", "大興邨", "田景邨", "和田邨", "湖景邨", "友愛邨", "欣田邨", "洪福邨", "朗晴邨", "朗善邨", "水邊圍邨", "天澤邨", "天晴邨", "天恒邨", "天瑞(一)邨", "天瑞(二)邨", "天慈邨", "天華邨", "天恩邨", "天逸邨", "天耀(一)邨", "天耀(二)邨", "天悅邨", "新圍苑"];
+  var REGION_TNS = ["祥龍圍邨", "祥華邨", "清河邨", "彩蒲苑", "彩園邨", "暉明邨", "嘉福邨", "寶石湖邨", "天平邨", "華心邨", "雍盛苑", "皇后山邨", "秦石邨", "駿洋邨", "頌安邨", "豐和邨", "恆安邨", "顯耀邨", "錦豐苑", "利安邨", "瀝源邨", "隆亨邨", "美林邨", "美田邨", "博康邨", "沙角邨", "碩門邨", "水泉澳邨", "穗禾苑", "新翠邨", "新田圍邨", "禾輋邨", "欣安邨", "富亨邨", "富善邨", "富蝶邨", "廣福邨", "寶鄉邨", "太和邨", "大元邨", "運頭塘邨"];
+  /* 匯入時配對唔到、照原字保存嘅寫法 */
+  var REGION_SPELLINGS = { "KWONG FUKESTATE": "廣福邨", "CHUNG ONESTATE": "頌安邨", "BUTTERLY ESTATE": "蝴蝶邨", "TIN SHUI 1 ESTATE": "天瑞(一)邨", "TIN SHUI 2 ESTATE": "天瑞(二)邨", "TIN YIU 1 ESTATE": "天耀(一)邨", "TIN YIU 2 ESTATE": "天耀(二)邨" };
+  var REGIONS = ["all", "TY", "TNS"];
+  var REGION_LOOKUP = null;
+
+  function regionKey(s) {
+    return String(s || "").toLowerCase().replace(/[\s'’()（）.\-_,，、]/g, "");
+  }
+
+  function regionLookup() {
+    if (REGION_LOOKUP) return REGION_LOOKUP;
+    REGION_LOOKUP = {};
+    function add(key, region) {
+      var k = regionKey(key);
+      if (k && !REGION_LOOKUP[k]) REGION_LOOKUP[k] = region;
+    }
+    [["TY", REGION_TY], ["TNS", REGION_TNS]].forEach(function (pair) {
+      pair[1].forEach(function (name) {
+        add(name, pair[0]);
+        var meta = estateMeta(name);
+        if (meta.english) add(meta.english, pair[0]);
+        (meta.aliases || []).forEach(function (al) { add(al, pair[0]); });
+      });
+    });
+    Object.keys(REGION_SPELLINGS).forEach(function (sp) {
+      var target = REGION_SPELLINGS[sp];
+      var reg = REGION_TY.indexOf(target) !== -1 ? "TY" : (REGION_TNS.indexOf(target) !== -1 ? "TNS" : "");
+      if (reg) add(sp, reg);
+    });
+    return REGION_LOOKUP;
+  }
+
+  /* 回傳 "TY"、"TNS" 或 ""（空白、未分區、名單以外）。 */
+  function regionOfEstate(name) {
+    var q = norm(name);
+    if (!q) return "";
+    var look = regionLookup();
+    var k = regionKey(q);
+    if (look[k]) return look[k];
+    var res = resolveImportedEstate(q);
+    if (res && res.matched && res.name) {
+      var k2 = regionKey(res.name);
+      if (look[k2]) return look[k2];
+    }
+    return "";
+  }
+
+  function normalizeRegion(v) {
+    return REGIONS.indexOf(v) === -1 ? "all" : v;
+  }
+
+  function regionAllows(row) {
+    var reg = state.region || "all";
+    if (reg === "all") return true;
+    return regionOfEstate(row.estate) === reg;
+  }
+
+  function paintRegionFilter() {
+    var box = $("regionFilter");
+    if (!box) return;
+    var reg = state.region || "all";
+    box.querySelectorAll("button[data-region]").forEach(function (b) {
+      var on = b.getAttribute("data-region") === reg;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var st = $("regionStatus");
+    if (st) {
+      if (reg === "all") { st.textContent = ""; return; }
+      var n = 0;
+      state.rows.forEach(function (r) { if (isFilled(r) && regionAllows(r)) n += 1; });
+      st.textContent = "只顯示 " + reg + "：" + n + " 項";
+    }
+  }
+
+  function setRegion(v) {
+    var next = normalizeRegion(v);
+    if (next === (state.region || "all")) return;
+    hideKeypad();
+    hideSpeciesSuggest();
+    flushSaves();
+    state.region = next;
+    state.page = 0;
+    var p = loadPrefs();
+    p.region = next;
+    savePrefs(p);
+    render();
+  }
+
   function filteredIndexes() {
     var q = norm(state.query).toLowerCase();
     var idxs = [];
     for (var i = 0; i < state.rows.length; i++) {
       var r = state.rows[i];
+      if (!regionAllows(r)) continue;
       if (!q) { idxs.push(i); continue; }
       if (!isFilled(r) && !norm(r.estate) && !norm(r.date) && !norm(r.species) && !norm(r.remarks)) continue;
       var meta = { name: r.estate, english: englishOf(r.estate) };
@@ -554,7 +651,7 @@
     return idxs;
   }
 
-  function isViewLimited() { return !!norm(state.query); }
+  function isViewLimited() { return !!norm(state.query) || (state.region || "all") !== "all"; }
 
   /* ---- 排序（只影響顯示次序，唔改 seq／原本次序） ---- */
   var SORT_KEYS = ["date", "estate", "treeNo", "species"];
@@ -744,6 +841,7 @@
     $("btnPrev").disabled = state.page <= 0;
     $("btnNext").disabled = isViewLimited() && state.page >= pageCount() - 1;
     updateCount();
+    paintRegionFilter();
 
     paintSortHeaders();
     var indexes = viewIndexes();
@@ -2623,6 +2721,11 @@
       b.addEventListener("click", function () { cycleSort(b.getAttribute("data-sort")); });
     });
     $("btnSortReset").addEventListener("click", function () { resetSort(); });
+    var regionBox = $("regionFilter");
+    if (regionBox) regionBox.addEventListener("click", function (ev) {
+      var b = ev.target.closest("button[data-region]");
+      if (b) setRegion(b.getAttribute("data-region"));
+    });
     $("q").addEventListener("input", function () {
       state.query = $("q").value;
       state.page = 0;
@@ -2632,7 +2735,8 @@
       await flushSaves();
       var rows = filledRowsFiltered();
       if (!rows.length) { toast("未有記錄可匯出"); return; }
-      var name = "HA-Monthly-Audit-" + todayISO() + (norm(state.query) ? "-篩選" : "") + ".xlsx";
+      var reg = state.region || "all";
+      var name = "HA-Monthly-Audit-" + todayISO() + (reg !== "all" ? "-" + reg : "") + (norm(state.query) ? "-篩選" : "") + ".xlsx";
       exportXlsx(rows, name);
     });
     $("btnImport").addEventListener("click", function () {
@@ -2891,6 +2995,7 @@
       state.sortKey = prefs.sortKey;
       state.sortDir = prefs.sortDir === "desc" ? "desc" : "asc";
     }
+    state.region = normalizeRegion(prefs.region);
     syncPageSizeSelect();
     bind();
     renderNumpadKeys();

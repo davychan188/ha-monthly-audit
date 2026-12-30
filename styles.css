@@ -874,3 +874,44 @@ td.remarks-cell input {
   background: #fff;
   box-sizing: border-box;
 }
+
+/* v15：TY／TNS 顯示篩選 */
+.region-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid #9cb8a8;
+  border-radius: 10px;
+  background: #fff;
+}
+.region-filter .region-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--green-dark);
+  padding: 0 4px 0 6px;
+}
+.region-filter button {
+  min-height: 44px;
+  min-width: 56px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #eef4f0;
+  color: var(--green-dark);
+  font-weight: 700;
+}
+.region-filter button.active {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.region-filter .region-status {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--green-dark);
+  padding: 0 6px;
+}
+.region-filter .region-status:empty { display: none; }
